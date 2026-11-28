@@ -14,10 +14,11 @@ Tick a box in the pull request that finishes the task.
 - [ ] Each member reviews another member's part
 
 ## Phase 2: Guest forecast
-- [ ] Member 2: baseline, main model, evaluation, 7-day forecast
-- [ ] Member 1: feature pipeline and weather forecast download
+- [x] Member 2: baseline, main model, evaluation, 7-day forecast
+- [x] Member 1: feature pipeline and weather forecast download
 - [ ] Member 3: start decision logic with dummy forecast numbers
-- [ ] Member 4: app input form and placeholder outputs (skeleton exists)
+- [x] Member 4: app input form and placeholder outputs
+- [ ] Each member reviews another member's part
 
 ## Phase 3: Decision logic
 - [ ] Member 3: staffing, prep, inventory and ordering

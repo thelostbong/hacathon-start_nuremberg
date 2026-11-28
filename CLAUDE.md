@@ -41,6 +41,8 @@ The plan is in `restaurant_ai_project_plan.md`.
 - `src/` holds the Python modules, `app/` the Streamlit dashboard, `data/` the tables.
 - Python is also done only when `python -m unittest discover -s tests -t .` passes.
   The hook and `node checks/all.mjs` do not run Python.
+- The forecast parts follow `docs/phase2_interfaces.md`. After changing data, features or the model,
+  run `python -m src.evaluate`. Never tune model settings against the test months.
 - `predict()` returns `{"guests": int, "low": int, "high": int}`. Agree with the team before changing it.
 - `data/master/` and `docs/decisions.md` hold demo assumptions the user asked Claude to choose
   on 2026-11-28. No business has confirmed them. Never present them as real.

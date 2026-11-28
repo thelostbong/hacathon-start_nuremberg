@@ -1,12 +1,144 @@
-"""Phase 2 (Member 2): guest forecast. Beat the baseline; use a time-based split; report MAE."""
-from datetime import date
+"""Phase 2: LightGBM guest forecast. `python -m src.evaluate` trains, scores and saves the models."""
+from datetime import date, timedelta
+from pathlib import Path
+
+import lightgbm as lgb
+import numpy as np
+import pandas as pd
+
+from src import config
+from src.data_loader import load_history
+from src.features import FEATURE_COLUMNS, build_features
+from src.weather import get_weather
+
+MODELS_DIR = config.ROOT / "models"
+TARGET = "total_guests"
+QUANTILES = {"low": 0.1, "high": 0.9}
+OBJECTIVES = {
+    "guests": {"objective": "regression_l1"},
+    **{name: {"objective": "quantile", "alpha": alpha} for name, alpha in QUANTILES.items()},
+}
+# Fixed, not tuned on test months. Few leaves and rounds keep each saved file well under 1 MB.
+PARAMS = {
+    "learning_rate": 0.05,
+    "num_leaves": 7,
+    "min_data_in_leaf": 20,
+    "seed": config.RANDOM_SEED,
+    "deterministic": True,
+    "force_row_wise": True,
+    "num_threads": 1,
+    "verbosity": -1,
+}
+MAX_ROUNDS = 500
+EARLY_STOPPING_ROUNDS = 50
+MAX_DAYS_AHEAD = 7
+WEEK_DAYS = 7
 
 
-def predict(day: date, reserved_guests: int, local_event: bool = False) -> dict[str, int]:
-    """Return {"guests": int, "low": int, "high": int}. This is the team's shared contract."""
-    raise NotImplementedError("guest forecast")
+def train_models(train: pd.DataFrame, valid: pd.DataFrame) -> dict[str, lgb.Booster]:
+    """Train the point forecast and both range bounds, with early stopping on valid."""
+    return {name: _train_one(objective, train, valid) for name, objective in OBJECTIVES.items()}
+
+
+def _train_one(objective: dict, train: pd.DataFrame, valid: pd.DataFrame) -> lgb.Booster:
+    train_set = lgb.Dataset(train[FEATURE_COLUMNS], label=train[TARGET])
+    valid_set = lgb.Dataset(valid[FEATURE_COLUMNS], label=valid[TARGET], reference=train_set)
+    return lgb.train(
+        {**PARAMS, **objective},
+        train_set,
+        num_boost_round=MAX_ROUNDS,
+        valid_sets=[valid_set],
+        callbacks=[lgb.early_stopping(EARLY_STOPPING_ROUNDS, verbose=False)],
+    )
+
+
+def predict_frame(models: dict[str, lgb.Booster], frame: pd.DataFrame) -> pd.DataFrame:
+    """Return whole guests, low and high per row, with the range always around guests."""
+    features = frame[FEATURE_COLUMNS]
+    raw = {
+        name: np.clip(np.rint(models[name].predict(features)), 0, config.MAX_GUESTS_PER_DAY).astype(int)
+        for name in OBJECTIVES
+    }
+    # The three models are independent, so their outputs can cross.
+    return pd.DataFrame(
+        {
+            "guests": raw["guests"],
+            "low": np.minimum(raw["low"], raw["guests"]),
+            "high": np.maximum(raw["high"], raw["guests"]),
+        },
+        index=frame.index,
+    )
+
+
+def save_models(models: dict[str, lgb.Booster], directory: Path = MODELS_DIR) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    for name in OBJECTIVES:
+        _model_path(directory, name).write_text(
+            models[name].model_to_string(), encoding="utf-8", newline="\n"
+        )
+
+
+def load_models(directory: Path = MODELS_DIR) -> dict[str, lgb.Booster]:
+    paths = {name: _model_path(directory, name) for name in OBJECTIVES}
+    missing = [str(path) for path in paths.values() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(f"Missing model files: {', '.join(missing)}. Run: python -m src.evaluate")
+    # read_text turns CRLF (from a git checkout) back into LF; LightGBM's tree sizes need LF.
+    return {name: lgb.Booster(model_str=path.read_text(encoding="utf-8")) for name, path in paths.items()}
+
+
+def _model_path(directory: Path, name: str) -> Path:
+    return directory / f"{name}.txt"
+
+
+def predict(
+    day: date,
+    reserved_guests: int,
+    local_event: bool = False,
+    days_ahead: int | None = None,
+    weather: dict | None = None,
+) -> dict[str, int]:
+    """Return {"guests", "low", "high"}. reserved_guests is the number booked so far."""
+    _check_reserved(reserved_guests)
+    if days_ahead is None:
+        days_ahead = min(max((day - date.today()).days, 0), MAX_DAYS_AHEAD)
+    return _forecast([_day_input(day, reserved_guests, local_event, days_ahead, weather)])[0]
 
 
 def forecast_week(start: date, reserved_by_day: dict[date, int]) -> dict[date, dict[str, int]]:
-    """Return predict()-shaped results for the 7 days from start."""
-    raise NotImplementedError("7-day forecast")
+    """Return predict()-shaped results for the 7 days from start, counted as seen on start."""
+    days = [start + timedelta(offset) for offset in range(WEEK_DAYS)]
+    missing = [day.isoformat() for day in days if day not in reserved_by_day]
+    if missing:
+        raise ValueError(f"No reserved guests for: {', '.join(missing)}")
+    for day in days:
+        _check_reserved(reserved_by_day[day])
+    inputs = [_day_input(day, reserved_by_day[day], False, offset) for offset, day in enumerate(days)]
+    return dict(zip(days, _forecast(inputs)))
+
+
+def _check_reserved(reserved_guests: int) -> None:
+    if reserved_guests < 0:
+        raise ValueError(f"reserved_guests must not be negative, got {reserved_guests}")
+
+
+def _day_input(
+    day: date, booked: int, local_event: bool, days_ahead: int, weather: dict | None = None
+) -> dict:
+    weather = get_weather(day) if weather is None else weather
+    return {
+        "date": day,
+        "is_event": local_event,
+        "temp_c": weather["temp_c"],
+        "rain_mm": weather["rain_mm"],
+        "days_ahead": days_ahead,
+        "booked_guests_so_far": booked,
+    }
+
+
+def _forecast(inputs: list[dict]) -> list[dict[str, int]]:
+    models = load_models()  # first, so a missing model fails before any other work
+    history = load_history()
+    actuals = {stamp.date(): int(total) for stamp, total in zip(history["date"], history[TARGET])}
+    result = predict_frame(models, build_features(inputs, actuals))
+    return [{name: int(value) for name, value in row.items()} for row in result.to_dict("records")]
