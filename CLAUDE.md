@@ -33,3 +33,17 @@ Run it yourself before you say you are finished. A hook runs it too.
 - `checks/` holds the checks. `checks/all.mjs` runs all of them: a self-test, the real cases,
   a comparison with the last saved cases, and the slop scan.
 - `.claude/settings.json` wires the hook. `.github/workflows/pipeline.yml` is the pipeline.
+
+## Restaurant planner (Python)
+
+The plan is in `restaurant_ai_project_plan.md`.
+
+- `src/` holds the Python modules, `app/` the Streamlit dashboard, `data/` the tables.
+- Python is also done only when `python -m unittest discover -s tests -t .` passes.
+  The hook and `node checks/all.mjs` do not run Python.
+- `predict()` returns `{"guests": int, "low": int, "high": int}`. Agree with the team before changing it.
+- The "do not invent" rule covers `data/master/`, staffing ratios and ordering rules.
+  Synthetic history in `data/generated/` is allowed and must be labelled synthetic wherever shown.
+- Supplier emails are drafts. Nothing is sent without the manager's approval.
+- `site/` and `cases/` still hold the sample painting helper. Replace them only when the team
+  has confirmed restaurant cases.

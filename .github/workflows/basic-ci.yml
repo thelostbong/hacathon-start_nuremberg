@@ -26,3 +26,5 @@ jobs:
         run: node tools/basic-ci.mjs
         env:
           BASE_REF: ${{ github.event_name == 'pull_request' && github.base_ref || '' }}
+      - name: Run the Python tests
+        run: python3 -m unittest discover -s tests -t .
