@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pizzeria assistant</title>
+<style>
+  :root { --text: #f5f5f7; --muted: #9a9aa6; --glass: rgba(255,255,255,.08); --edge: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif; color: var(--text);
+    background: radial-gradient(1200px 700px at 50% -10%, #3a1d5c 0%, #15122b 45%, #07070f 100%);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.4rem; }
+  header .title { font-weight: 600; letter-spacing: .01em; }
+  header button { background: var(--glass); border: 1px solid var(--edge); color: var(--text);
+                  border-radius: 999px; padding: .4rem .9rem; cursor: pointer; backdrop-filter: blur(12px); }
+  header button:hover { background: rgba(255,255,255,.16); }
+
+  /* The orb: calm glow at rest, fast swirl while the assistant is thinking. */
+  .orb-wrap { display: flex; justify-content: center; padding: .4rem 0 .2rem; transition: all .5s ease; }
+  .orb { position: relative; width: 120px; height: 120px; border-radius: 50%; filter: blur(.3px);
+         background: conic-gradient(from 0deg, #ff3b8d, #7a5cff, #2fc4ff, #38ffb0, #ffb23b, #ff3b8d);
+         animation: spin 9s linear infinite; box-shadow: 0 0 60px 8px rgba(122,92,255,.45);
+         transition: all .5s ease; }
+  .orb::after { content: ""; position: absolute; inset: 14%; border-radius: 50%;
+                background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), rgba(10,8,30,.85) 70%); }
+  body.thinking .orb { animation: spin 1.6s linear infinite, pulse 1.2s ease-in-out infinite;
+                       box-shadow: 0 0 90px 18px rgba(47,196,255,.55); }
+  body.started .orb-wrap { transform: scale(.45); margin: -2.2rem 0 -1.6rem; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { filter: blur(.3px) brightness(1.35); } }
+  @media (prefers-reduced-motion: reduce) { .orb { animation: none !important; } }
+
+  #chat { flex: 1; overflow-y: auto; padding: .5rem 1.2rem 1rem; width: 100%; max-width: 780px; margin: 0 auto;
+          scroll-behavior: smooth; }
+  .hello { text-align: center; margin: .6rem 0 1.4rem; }
+  .hello h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .4rem;
+              background: linear-gradient(90deg, #ff8ac0, #9d86ff, #6fd8ff); -webkit-background-clip: text;
+              background-clip: text; color: transparent; }
+  .hello p { color: var(--muted); margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .7rem; margin: 1.2rem 0; }
+  .card { text-align: left; background: var(--glass); border: 1px solid var(--edge); color: var(--text);
+          border-radius: 18px; padding: .9rem 1rem; cursor: pointer; backdrop-filter: blur(14px); font-size: .95rem;
+          transition: transform .15s ease, background .15s ease; }
+  .card:hover { transform: translateY(-2px); background: rgba(255,255,255,.14); }
+  .card small { display: block; color: var(--muted); margin-top: .25rem; }
+
+  .msg { max-width: 86%; padding: .7rem 1rem; border-radius: 22px; margin: .5rem 0; line-height: 1.45;
+         white-space: pre-wrap; animation: rise .3s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .you { margin-left: auto; background: linear-gradient(135deg, #7a5cff, #2f8bff); border-bottom-right-radius: 6px; }
+  .bot { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(14px);
+         border-bottom-left-radius: 6px; }
+  .details { margin: .6rem 0 0; padding: .6rem .8rem .6rem 1.4rem; font-size: .85rem; color: var(--muted);
+             background: rgba(0,0,0,.22); border-radius: 12px; }
+  .time { font-size: .7rem; color: var(--muted); margin-top: .4rem; }
+  .dots span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%;
+               background: var(--muted); animation: bounce 1s infinite ease-in-out; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-5px); opacity: 1; } }
+
+  .dock { padding: .8rem 1.2rem 1.2rem; width: 100%; max-width: 780px; margin: 0 auto; }
+  form { display: flex; gap: .6rem; align-items: center; background: var(--glass); border: 1px solid var(--edge);
+         border-radius: 999px; padding: .4rem .4rem .4rem 1.2rem; backdrop-filter: blur(18px);
+         box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  form:focus-within { border-color: rgba(157,134,255,.8); }
+  form input { flex: 1; background: none; border: none; outline: none; color: var(--text); font-size: 1rem;
+               padding: .6rem 0; }
+  form input::placeholder { color: var(--muted); }
+  form button { width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer; color: white;
+                background: linear-gradient(135deg, #ff5ca8, #7a5cff); font-size: 1.1rem; }
+  form button:disabled { opacity: .4; cursor: default; }
+  .foot { color: var(--muted); font-size: .72rem; text-align: center; margin-top: .6rem; }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">Pizzeria assistant</span>
+  <button id="reset" type="button">New chat</button>
+</header>
+
+<div class="orb-wrap"><div class="orb"></div></div>
+
+<main id="chat">
+  <div class="hello" id="hello">
+    <h1 id="greeting">Hello</h1>
+    <p>Ask me about guests, prep and stock. English or German.</p>
+    <div class="cards" id="cards"></div>
+  </div>
+</main>
+
+<div class="dock">
+  <form id="typed">
+    <input id="text" placeholder="Ask anything about today's service" autocomplete="off" autofocus>
+    <button id="send" aria-label="Send">&#10148;</button>
+  </form>
+  <div class="foot">Forecasts come from a model trained on synthetic demo data, not real sales.
+    Orders are only saved after you confirm the read-back.</div>
+</div>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("text");
+const send = document.getElementById("send");
+let busy = false;
+
+const CARDS = [
+  ["What is the plan for today?", "Forecast, prep and stock"],
+  ["Do we have enough for the weekend?", "Stock check"],
+  ["Wie viele Gäste erwarten wir morgen?", "Gästeprognose"],
+  ["Tonight we had 180 guests and used 15 kilos of mozzarella.", "Log the numbers"],
+];
+
+function hello() {
+  const hour = new Date().getHours();
+  document.getElementById("greeting").textContent =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const cards = document.getElementById("cards");
+  for (const [text, hint] of CARDS) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "card";
+    card.textContent = text;
+    const small = document.createElement("small");
+    small.textContent = hint;
+    card.append(small);
+    card.onclick = () => ask(text);
+    cards.append(card);
+  }
+}
+
+function bubble(kind, text) {
+  const node = document.createElement("div");
+  node.className = "msg " + kind;
+  node.textContent = text;
+  chat.append(node);
+  chat.scrollTop = chat.scrollHeight;
+  return node;
+}
+
+function typingBubble() {
+  const node = document.createElement("div");
+  node.className = "msg bot dots";
+  node.innerHTML = "<span></span><span></span><span></span>";
+  chat.append(node);
+  chat.scrollTop = chat.scrollHeight;
+  return node;
+}
+
+async function ask(text) {
+  text = text.trim();
+  if (busy || !text) return;
+  busy = true;
+  send.disabled = true;
+  document.body.classList.add("started", "thinking");
+  const intro = document.getElementById("hello");
+  if (intro) intro.remove();
+  bubble("you", text);
+  const typing = typingBubble();
+  try {
+    const response = await fetch("/api/text", { method: "POST", body: JSON.stringify({ text }),
+      headers: { "Content-Type": "application/json" } });
+    const result = await response.json();
+    typing.remove();
+    const reply = bubble("bot", result.error || result.answer);
+    if (result.display && result.display.length) {
+      const list = document.createElement("ul");
+      list.className = "details";
+      for (const line of result.display) {
+        const item = document.createElement("li");
+        item.textContent = line;
+        list.append(item);
+      }
+      reply.append(list);
+    }
+    if (result.timings) {
+      const time = document.createElement("div");
+      time.className = "time";
+      time.textContent = result.timings.total + " s";
+      reply.append(time);
+    }
+  } catch (error) {
+    typing.remove();
+    bubble("bot", "The assistant is not reachable. Is the server running?");
+  } finally {
+    busy = false;
+    send.disabled = false;
+    document.body.classList.remove("thinking");
+    chat.scrollTop = chat.scrollHeight;
+    input.focus();
+  }
+}
+
+document.getElementById("typed").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = input.value;
+  input.value = "";
+  ask(text);
+});
+document.getElementById("reset").addEventListener("click", async () => {
+  await fetch("/api/reset", { method: "POST" });
+  location.reload();
+});
+hello();
+</script>
+</body>
+</html>

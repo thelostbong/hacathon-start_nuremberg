@@ -19,6 +19,39 @@ pip install -r requirements.txt
 streamlit run app/streamlit_app.py
 ```
 
+## Assistant chat
+
+Ask the planner in German or English in a Siri-style chat in the browser. It is text only: the page has
+no microphone and no spoken answers. The language model (Claude Haiku 5.5 when `ANTHROPIC_API_KEY` is set,
+else Ollama with `qwen2.5:7b`) never says a number itself: it picks a tool and copies the manager's words,
+and the answer is built from the tool results in `src/voice/speech.py`.
+
+```
+pip install -r requirements-voice.txt
+ollama pull qwen2.5:7b             # only needed without an API key, or as the fallback
+python -m app.voice_server         # then open http://127.0.0.1:8765
+python -m src.voice.agent          # or type to the agent in the terminal
+```
+
+`src/voice/stt.py` and `src/voice/tts.py` (speech to text, text to speech) are kept and tested, but the
+page does not use them.
+
+What it does now: guest forecast with range, prep list and dough balls, pizza ingredients
+running low (today, the weekend or 7 days), deliveries and after-service numbers by voice.
+Staffing and orders answer that their rules are not agreed yet; they switch on when Phase 3
+fills `PlannerTools.staff_plan` / `staffing_available` in `src/voice/tools.py` and writes
+`src/inventory.py` and `src/email_draft.py`. Orders are read back and only saved to
+`data/outbox/` after a spoken yes. Nothing is emailed.
+
+Deliveries and actuals go to `data/feedback/` (current stock is `data/master/inventory.csv`
+plus those changes). Every turn, tool call and answer is logged to `logs/voice/`. Both stay out of git.
+
+Test set: `data/voice_tests/questions.json` (40 questions, German and English, with the expected
+tool call). `python -m src.voice.test_set make-audio` reads them with Piper, quiet and with
+made-up kitchen noise; `python -m src.voice.test_set run` scores them and writes
+[docs/voice_test_results.md](docs/voice_test_results.md). Put real recordings in
+`data/voice_tests/recorded/<id>_quiet.wav` and `<id>_noisy.wav` to score those too.
+
 ## Retrain the forecast
 
 ```
@@ -41,6 +74,10 @@ node tools/basic-ci.mjs
 | `src/model.py` | Guest forecast | Member 2 |
 | `src/staffing.py`, `src/prep.py`, `src/inventory.py` | Decision logic | Member 3 |
 | `src/email_draft.py`, `app/` | Email draft and dashboard | Member 4 |
+| `src/voice/agent.py`, `src/voice/tools.py` | Voice agent: tool calling, follow-ups, confirmation | Member 2 |
+| `src/voice/stt.py`, `src/voice/tts.py`, `app/voice_server.py`, `app/voice/` | Voice app | Member 4 |
+| `src/voice/speech.py`, `src/voice/feedback.py` | Spoken answers, stock and actuals by voice | Member 3 |
+| `data/voice_tests/`, `src/voice/test_set.py` | Spoken test set and its runner | Member 1 |
 | `data/raw`, `data/generated`, `data/master` | Weather and holidays, synthetic history, business tables | Members 1 and 3 |
 | `notebooks/`, `models/`, `tests/` | Exploration, saved models, tests | All |
 

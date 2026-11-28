@@ -32,6 +32,15 @@ Tick a box in the pull request that finishes the task.
 - [ ] Member 3: inventory update after service
 - [ ] Member 1: feedback storage
 
+## Voice assistant
+- [x] Member 2: agent (`src/voice/agent.py`): tool calling, follow-ups, conversation memory, read-back before orders
+- [x] Member 4: voice app (`app/voice_server.py`): push-to-talk, speech to text, text to speech, German and English
+- [x] Member 3: spoken answer templates, stock updates and actuals by voice
+- [x] Member 1: test set of 40 questions with expected tool calls, synthetic audio
+- [ ] Member 1: record the test set (quiet and noisy) and rerun `python -m src.voice.test_set run`
+- [ ] Staffing and ordering by voice: waits for Phase 3
+- [ ] Each member reviews another member's part
+
 ## Phase 5: Finish
 - [ ] End-to-end tests of three scenarios
 - [ ] Slides, live demo, backup video, final README

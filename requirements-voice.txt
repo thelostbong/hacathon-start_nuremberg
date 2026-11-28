@@ -1,0 +1,10 @@
+# Voice assistant, on top of requirements.txt. Also needs Ollama with: ollama pull qwen2.5:7b
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 passes an option that PyAV 17 and later no longer accept.
+av<17
+piper-tts==1.8.0
+# Speech recognition on an NVIDIA GPU. Without them it runs on the CPU, about 4 s per question.
+nvidia-cublas-cu12; sys_platform != "darwin"
+nvidia-cudnn-cu12==9.*; sys_platform != "darwin"
+# Optional: Claude Haiku 5.5 picks the tool when ANTHROPIC_API_KEY is set (faster); Ollama is the fallback.
+anthropic

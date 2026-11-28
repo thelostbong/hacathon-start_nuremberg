@@ -24,6 +24,9 @@ The seed is fixed in `src/config.py`, so the same inputs and package versions gi
 | `generated/daily_history.csv` | One row per day. `total_guests` is the target to predict | Synthetic |
 | `generated/booking_curve.csv` | Bookings (`reservations_so_far`) and booked guests (`guests_so_far`) known 7, 3, 1 and 0 days ahead | Synthetic |
 | `master/*.csv` | Menu, recipes, stock, suppliers | Made-up demo values |
+| `voice_tests/questions.json` | Test questions for the voice agent and the expected tool calls | Written by the team |
+| `feedback/` (not in git) | Deliveries, usage and actual guests told by voice | Real, from the manager |
+| `outbox/` (not in git) | Orders the manager approved by voice | Real, from the manager |
 
 Public holidays come from the `holidays` Python package while the data is generated.
 

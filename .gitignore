@@ -7,3 +7,10 @@ node_modules/
 __pycache__/
 .venv/
 graphify-out/
+# Voice assistant: local data, logs and downloads
+data/feedback/
+data/outbox/
+data/voice_tests/synthetic/
+data/voice_tests/recorded/
+logs/
+models/voices/
