@@ -3,7 +3,8 @@
 Forecast the number of guests, then derive staffing, prep, stock needs and supplier orders.
 
 **Status:** the synthetic data (Phase 1) and the guest forecast (Phase 2) are built and await team review.
-See the [evaluation](docs/evaluation.md). The decision logic and the rest of the dashboard are not built yet. See [docs/decisions.md](docs/decisions.md),
+See the [evaluation](docs/evaluation.md). Phase 3 has started with the prep list (`python -m src.prep`,
+dummy forecast numbers). Staffing, ordering and the rest of the dashboard are not built yet. See [docs/decisions.md](docs/decisions.md),
 [docs/tasks.md](docs/tasks.md) and the [data description](data/README.md).
 The full plan, phases and team roles are in [restaurant_ai_project_plan.md](restaurant_ai_project_plan.md).
 

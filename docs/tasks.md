@@ -16,7 +16,7 @@ Tick a box in the pull request that finishes the task.
 ## Phase 2: Guest forecast
 - [x] Member 2: baseline, main model, evaluation, 7-day forecast
 - [x] Member 1: feature pipeline and weather forecast download
-- [ ] Member 3: start decision logic with dummy forecast numbers
+- [x] Member 3: start decision logic with dummy forecast numbers (prep list)
 - [x] Member 4: app input form and placeholder outputs
 - [ ] Each member reviews another member's part
 

@@ -88,11 +88,14 @@ def load_models(directory: Path = MODELS_DIR) -> dict[str, lgb.Booster]
 def predict(day: date, reserved_guests: int, local_event: bool = False,
             days_ahead: int | None = None, weather: dict | None = None) -> dict[str, int]
     # {"guests", "low", "high"}. days_ahead defaults to max(0, day - today).
-    # days_ahead outside 0..7 raises ValueError.
+    # days_ahead outside 0..7 raises ValueError, as does reserved_guests above MAX_GUESTS_PER_DAY.
+def forecast_warnings(day: date, reserved_guests: int, days_ahead: int | None = None) -> list[str]
+    # warns when bookings exceed the 99th percentile of guests_so_far for days_ahead, or when
+    # the day is more than 8 days after the last day of the guest history
     # weather defaults to get_weather(day). Negative reserved_guests raises ValueError.
 def forecast_week(start: date, reserved_by_day: dict[date, int]) -> dict[date, dict[str, int]]
     # the 7 days from start, days_ahead = 0..6 counted from start. A missing day raises
-    # ValueError. local_event is False for all days.
+    # ValueError. local_event is False for all days. A start after today raises ValueError.
 ```
 
 `MODELS_DIR` is `config.ROOT / "models"`.

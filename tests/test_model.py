@@ -162,7 +162,7 @@ class ForecastTest(unittest.TestCase):
             model.predict(date.today(), -1)
 
     def test_forecast_week(self):
-        start = date(2026, 12, 1)
+        start = date.today()
         booked = {start + timedelta(n): 10 + n for n in range(8)}
         week = model.forecast_week(start, booked)
         self.assertEqual(list(week), [start + timedelta(n) for n in range(7)])
@@ -171,16 +171,58 @@ class ForecastTest(unittest.TestCase):
         self.assertFalse(any(day["is_event"] for day in self.built_days()))
 
     def test_forecast_week_missing_day(self):
-        start = date(2026, 12, 1)
+        start = date.today()
         booked = {start + timedelta(n): 10 for n in range(7) if n != 4}
-        with self.assertRaisesRegex(ValueError, "2026-12-05"):
+        with self.assertRaisesRegex(ValueError, (start + timedelta(4)).isoformat()):
             model.forecast_week(start, booked)
 
     def test_forecast_week_negative_reserved_guests(self):
-        start = date(2026, 12, 1)
+        start = date.today()
         booked = {start + timedelta(n): -1 if n == 6 else 10 for n in range(7)}
         with self.assertRaises(ValueError):
             model.forecast_week(start, booked)
+
+    def test_forecast_week_cannot_start_after_today(self):
+        start = date.today() + timedelta(1)
+        booked = {start + timedelta(n): 10 for n in range(7)}
+        with self.assertRaisesRegex(ValueError, "after today"):
+            model.forecast_week(start, booked)
+
+    def test_more_guests_than_the_restaurant_can_serve_are_rejected(self):
+        limit = config.MAX_GUESTS_PER_DAY
+        model.predict(date.today(), limit)
+        with self.assertRaisesRegex(ValueError, str(limit)):
+            model.predict(date.today(), limit + 1)
+        booked = {date.today() + timedelta(n): limit + 1 if n == 2 else 10 for n in range(7)}
+        with self.assertRaises(ValueError):
+            model.forecast_week(date.today(), booked)
+
+
+class WarningTest(unittest.TestCase):
+    def setUp(self):
+        curve = pd.DataFrame({"days_ahead": [0] * 101 + [7] * 101,
+                              "guests_so_far": list(range(101)) + [n // 2 for n in range(101)]})
+        history = pd.DataFrame({"date": [pd.Timestamp(date.today() - timedelta(1))]})
+        for name, value in (("load_booking_curve", curve), ("load_history", history)):
+            patcher = mock.patch.object(model, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_usual_bookings_and_fresh_history_give_no_warning(self):
+        self.assertEqual(model.forecast_warnings(date.today(), 99), [])
+
+    def test_unusually_large_bookings_warn_per_days_ahead(self):
+        self.assertIn("99", model.forecast_warnings(date.today(), 100)[0])
+        self.assertEqual(model.forecast_warnings(date.today(), 60), [])
+        self.assertEqual(len(model.forecast_warnings(date.today() + timedelta(7), 60)), 1)
+
+    def test_old_history_warns(self):
+        self.assertEqual(model.forecast_warnings(date.today() + timedelta(7), 10), [])
+        stale = pd.DataFrame({"date": [pd.Timestamp(date.today() - timedelta(20))]})
+        with mock.patch.object(model, "load_history", return_value=stale):
+            messages = model.forecast_warnings(date.today(), 10)
+        self.assertEqual(len(messages), 1)
+        self.assertIn("history", messages[0])
 
 
 if __name__ == "__main__":

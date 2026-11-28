@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from src import config
-from src.data_loader import load_history
+from src.data_loader import load_booking_curve, load_history
 from src.features import FEATURE_COLUMNS, build_features
 from src.weather import get_weather
 
@@ -32,6 +32,11 @@ PARAMS = {
 MAX_ROUNDS = 500
 EARLY_STOPPING_ROUNDS = 50
 MAX_DAYS_AHEAD = 7
+# Above this share of past bookings there are fewer examples than min_data_in_leaf, so the
+# trees cannot tell larger values apart and the forecast stops rising.
+BOOKED_WARNING_QUANTILE = 0.99
+# The newest day the lag features read is 8 days before the target.
+FRESH_HISTORY_DAYS = 8
 WEEK_DAYS = 7
 
 
@@ -109,17 +114,14 @@ def predict(
 ) -> dict[str, int]:
     """Return {"guests", "low", "high"}. reserved_guests is the number booked so far."""
     _check_reserved(reserved_guests)
-    if days_ahead is None:
-        days_ahead = max((day - date.today()).days, 0)
-    if not 0 <= days_ahead <= MAX_DAYS_AHEAD:
-        raise ValueError(
-            f"The forecast covers today and the next {MAX_DAYS_AHEAD} days, got {days_ahead} days ahead."
-        )
+    days_ahead = _check_days_ahead(day, days_ahead)
     return _forecast([_day_input(day, reserved_guests, local_event, days_ahead, weather)])[0]
 
 
 def forecast_week(start: date, reserved_by_day: dict[date, int]) -> dict[date, dict[str, int]]:
     """Return predict()-shaped results for the 7 days from start, counted as seen on start."""
+    if start > date.today():
+        raise ValueError(f"The week cannot start after today, got {start}.")
     days = [start + timedelta(offset) for offset in range(WEEK_DAYS)]
     missing = [day.isoformat() for day in days if day not in reserved_by_day]
     if missing:
@@ -130,9 +132,44 @@ def forecast_week(start: date, reserved_by_day: dict[date, int]) -> dict[date, d
     return dict(zip(days, _forecast(inputs)))
 
 
+def forecast_warnings(day: date, reserved_guests: int, days_ahead: int | None = None) -> list[str]:
+    """Reasons not to trust the forecast for these inputs. An empty list means none are known."""
+    days_ahead = _check_days_ahead(day, days_ahead)
+    warnings = []
+    usual = load_booking_curve().groupby("days_ahead")["guests_so_far"].quantile(BOOKED_WARNING_QUANTILE)
+    limit = int(np.interp(days_ahead, usual.index, usual.to_numpy()))
+    if reserved_guests > limit:
+        warnings.append(
+            f"{reserved_guests} guests booked is more than in 99% of past days at this point "
+            f"(about {limit}). The model has too few such examples, so do not rely on this forecast."
+        )
+    last = load_history()["date"].max().date()
+    if (day - last).days > FRESH_HISTORY_DAYS:
+        warnings.append(
+            f"The guest history ends on {last}. Recent guest numbers are missing, "
+            "so the forecast is less reliable."
+        )
+    return warnings
+
+
+def _check_days_ahead(day: date, days_ahead: int | None) -> int:
+    if days_ahead is None:
+        days_ahead = max((day - date.today()).days, 0)
+    if not 0 <= days_ahead <= MAX_DAYS_AHEAD:
+        raise ValueError(
+            f"The forecast covers today and the next {MAX_DAYS_AHEAD} days, got {days_ahead} days ahead."
+        )
+    return days_ahead
+
+
 def _check_reserved(reserved_guests: int) -> None:
     if reserved_guests < 0:
         raise ValueError(f"reserved_guests must not be negative, got {reserved_guests}")
+    if reserved_guests > config.MAX_GUESTS_PER_DAY:
+        raise ValueError(
+            f"reserved_guests cannot exceed {config.MAX_GUESTS_PER_DAY}, the most guests "
+            f"the restaurant can serve in a day, got {reserved_guests}"
+        )
 
 
 def _day_input(
