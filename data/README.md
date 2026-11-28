@@ -22,7 +22,7 @@ The seed is fixed in `src/config.py`, so the same inputs and package versions gi
 | `raw/weather.csv` | Daily maximum temperature (°C) and rain (mm) | [Open-Meteo](https://open-meteo.com/) historical API, CC BY 4.0 |
 | `raw/school_holidays.csv` | Bavarian school holiday periods | [OpenHolidays API](https://www.openholidaysapi.org/) |
 | `generated/daily_history.csv` | One row per day. `total_guests` is the target to predict | Synthetic |
-| `generated/booking_curve.csv` | Number of bookings (not guests) known 7, 3, 1 and 0 days ahead | Synthetic |
+| `generated/booking_curve.csv` | Bookings (`reservations_so_far`) and booked guests (`guests_so_far`) known 7, 3, 1 and 0 days ahead | Synthetic |
 | `master/*.csv` | Menu, recipes, stock, suppliers | Made-up demo values |
 
 Public holidays come from the `holidays` Python package while the data is generated.

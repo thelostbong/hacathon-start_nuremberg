@@ -96,12 +96,22 @@ def _history_row(day: date, weather: dict, flags: dict, rng: random.Random) -> d
     }
 
 
-def _booking_rows(day: str, final_count: int, rng: random.Random) -> list[dict]:
-    """Bookings known 7, 3, 1 and 0 days ahead. The ranges never overlap, so counts only grow."""
-    return [
-        {"date": day, "days_ahead": ahead, "reservations_so_far": round(final_count * rng.uniform(*share))}
-        for ahead, share in BOOKED_BY_DAYS_AHEAD.items()
-    ]
+def _party_sizes(guests: int, bookings: int, rng: random.Random) -> list[int]:
+    """Spread the reserved guests over the bookings, one each first and the rest at random."""
+    sizes = [0] * bookings
+    for guest in range(guests):
+        sizes[guest if guest < bookings else rng.randrange(bookings)] += 1
+    return sizes
+
+
+def _booking_rows(day: str, final_count: int, sizes: list[int], rng: random.Random) -> list[dict]:
+    """Bookings and guests known 7, 3, 1 and 0 days ahead. The ranges never overlap, so both only grow."""
+    rows = []
+    for ahead, share in BOOKED_BY_DAYS_AHEAD.items():
+        count = round(final_count * rng.uniform(*share))
+        rows.append({"date": day, "days_ahead": ahead, "reservations_so_far": count,
+                     "guests_so_far": sum(sizes[:count])})
+    return rows
 
 
 def generate(start: date, end: date, seed: int = 0) -> tuple[list[dict], list[dict]]:
@@ -128,7 +138,10 @@ def generate(start: date, end: date, seed: int = 0) -> tuple[list[dict], list[di
         }
         row = _history_row(day, weather[day.isoformat()], flags, rng)
         history.append(row)
-        curve += _booking_rows(row["date"], row["reservations_count"], rng)
+        # A separate generator, so party sizes do not change the rest of the history.
+        party_rng = random.Random(f"{seed}:{row['date']}")
+        sizes = _party_sizes(row["reserved_guests"], row["reservations_count"], party_rng)
+        curve += _booking_rows(row["date"], row["reservations_count"], sizes, rng)
     return history, curve
 
 

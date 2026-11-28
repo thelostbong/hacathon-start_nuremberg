@@ -95,6 +95,8 @@ class ReportTest(unittest.TestCase):
 
 
 class FakeBooster:
+    best_iteration = 17
+
     def feature_name(self) -> list[str]:
         return ["weekday"]
 
@@ -110,14 +112,19 @@ class RunTest(unittest.TestCase):
 
         def train_models(train, valid):
             trained.append((train, valid))
-            return {"guests": FakeBooster(), "run": len(trained)}
+            return {"guests": FakeBooster()}
+
+        def train_final(rows, rounds):
+            trained.append((rows, rounds))
+            return "final models"
 
         def predict_frame(models, rows):
             return pd.DataFrame({"guests": 100, "low": 90, "high": 110}, index=rows.index)
 
         features = types.SimpleNamespace(training_frame=lambda history, curve: frame)
         model = types.SimpleNamespace(QUANTILES={"low": 0.1, "high": 0.9}, train_models=train_models,
-                                      predict_frame=predict_frame, save_models=saved.append)
+                                      predict_frame=predict_frame, train_final=train_final,
+                                      save_models=saved.append)
         with tempfile.TemporaryDirectory() as folder, \
                 mock.patch.dict(sys.modules, {"src.features": features, "src.model": model}):
             path = Path(folder) / "evaluation.md"
@@ -127,11 +134,10 @@ class RunTest(unittest.TestCase):
         _, _, test = evaluate.time_split(frame)
         train, valid = trained[0]
         self.assertLess(max(train["date"].max(), valid["date"].max()), test["date"].min())
-        final_train, final_valid = trained[1]
-        self.assertEqual(len(final_train) + len(final_valid), len(frame))
-        self.assertLess(final_train["date"].max(), final_valid["date"].min())
-        self.assertEqual(final_valid["date"].max(), frame["date"].max())
-        self.assertEqual([models["run"] for models in saved], [2])
+        final_rows, rounds = trained[1]
+        self.assertEqual(len(final_rows), len(frame))
+        self.assertEqual(rounds, {"guests": FakeBooster.best_iteration})
+        self.assertEqual(saved, ["final models"])
         # every day is 100 guests: the fake model is exact, the baseline is 80 * 70/80 + 30 = 100
         self.assertIn(f"| overall | {len(test)} | 0.00 | 0.00 | +0.00 |", text)
 

@@ -80,6 +80,13 @@ class TrainedTest(unittest.TestCase):
             self.assertEqual(set(model.load_models(Path(temp))), {"guests", "low", "high"})
 
 
+    def test_final_models_use_all_rows_for_the_given_rounds(self):
+        frame = pd.concat([self.train, self.valid], ignore_index=True)
+        final = model.train_final(frame, {"guests": 12, "low": 7, "high": 9})
+        self.assertEqual({name: booster.num_trees() for name, booster in final.items()},
+                         {"guests": 12, "low": 7, "high": 9})
+
+
 class PredictFrameTest(unittest.TestCase):
     def test_output_is_ordered_clipped_and_integer(self):
         top = config.MAX_GUESTS_PER_DAY
@@ -130,8 +137,8 @@ class ForecastTest(unittest.TestCase):
         self.assertEqual(self.features.call_args.args[1], {date(2026, 11, 1): 111})
         self.weather.assert_called_once_with(day)
 
-    def test_days_ahead_default_is_clamped(self):
-        for offset, expected in ((-3, 0), (0, 0), (3, 3), (7, 7), (30, 7)):
+    def test_days_ahead_default_comes_from_the_date(self):
+        for offset, expected in ((-3, 0), (0, 0), (3, 3), (7, 7)):
             model.predict(date.today() + timedelta(offset), 10)
             self.assertEqual(self.built_days()[0]["days_ahead"], expected, offset)
 
@@ -140,6 +147,15 @@ class ForecastTest(unittest.TestCase):
         self.assertEqual(self.built_days()[0]["days_ahead"], 3)
         self.assertEqual(self.built_days()[0]["rain_mm"], 4.0)
         self.weather.assert_not_called()
+
+    def test_dates_beyond_a_week_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "next 7 days"):
+            model.predict(date.today() + timedelta(8), 10)
+
+    def test_days_ahead_outside_the_evaluated_range_is_rejected(self):
+        for days_ahead in (-1, 8):
+            with self.assertRaises(ValueError):
+                model.predict(date.today(), 10, days_ahead=days_ahead)
 
     def test_negative_reserved_guests(self):
         with self.assertRaises(ValueError):

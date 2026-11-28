@@ -30,6 +30,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install what the Python tests need
-        run: python3 -m pip install holidays==0.109 python-dateutil lightgbm==4.7.0 pandas numpy
+        run: python3 -m pip install holidays==0.109 python-dateutil lightgbm==4.7.0 pandas==2.2.2 numpy==1.26.4
       - name: Run the Python tests
         run: python3 -m unittest discover -v -s tests -t .

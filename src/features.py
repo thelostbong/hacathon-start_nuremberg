@@ -68,14 +68,12 @@ def training_frame(history: pd.DataFrame, booking_curve: pd.DataFrame) -> pd.Dat
     """One row per day and days_ahead: the features plus the targets and baseline inputs."""
     rows = booking_curve.merge(history, on="date", validate="many_to_one")
     rows = rows.sort_values(["date", "days_ahead"], ascending=[True, False], ignore_index=True)
-    # Assumes early and late bookings have the same average party size.
-    booked = (rows["reserved_guests"] * rows["reservations_so_far"] / rows["reservations_count"]).round()
     days = [
         {"date": day, "is_event": event != "", "temp_c": temp, "rain_mm": rain,
          "days_ahead": ahead, "booked_guests_so_far": guests}
         for day, event, temp, rain, ahead, guests in zip(
             rows["date"].dt.date, rows["local_event"], rows["temp_c"], rows["rain_mm"],
-            rows["days_ahead"], booked.astype(int))
+            rows["days_ahead"], rows["guests_so_far"])
     ]
     actuals = dict(zip(history["date"].dt.date, history["total_guests"]))
     return pd.concat([build_features(days, actuals), rows[["date", *TARGET_COLUMNS]]], axis=1)

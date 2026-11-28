@@ -40,6 +40,15 @@ def train_models(train: pd.DataFrame, valid: pd.DataFrame) -> dict[str, lgb.Boos
     return {name: _train_one(objective, train, valid) for name, objective in OBJECTIVES.items()}
 
 
+def train_final(frame: pd.DataFrame, rounds: dict[str, int]) -> dict[str, lgb.Booster]:
+    """Train on every row, for the numbers of rounds that early stopping chose earlier."""
+    data = lgb.Dataset(frame[FEATURE_COLUMNS], label=frame[TARGET], free_raw_data=False)
+    return {
+        name: lgb.train({**PARAMS, **objective}, data, num_boost_round=rounds[name])
+        for name, objective in OBJECTIVES.items()
+    }
+
+
 def _train_one(objective: dict, train: pd.DataFrame, valid: pd.DataFrame) -> lgb.Booster:
     train_set = lgb.Dataset(train[FEATURE_COLUMNS], label=train[TARGET])
     valid_set = lgb.Dataset(valid[FEATURE_COLUMNS], label=valid[TARGET], reference=train_set)
@@ -101,7 +110,11 @@ def predict(
     """Return {"guests", "low", "high"}. reserved_guests is the number booked so far."""
     _check_reserved(reserved_guests)
     if days_ahead is None:
-        days_ahead = min(max((day - date.today()).days, 0), MAX_DAYS_AHEAD)
+        days_ahead = max((day - date.today()).days, 0)
+    if not 0 <= days_ahead <= MAX_DAYS_AHEAD:
+        raise ValueError(
+            f"The forecast covers today and the next {MAX_DAYS_AHEAD} days, got {days_ahead} days ahead."
+        )
     return _forecast([_day_input(day, reserved_guests, local_event, days_ahead, weather)])[0]
 
 
@@ -137,7 +150,7 @@ def _day_input(
 
 
 def _forecast(inputs: list[dict]) -> list[dict[str, int]]:
-    models = load_models()  # first, so a missing model fails before any other work
+    models = load_models()
     history = load_history()
     actuals = {stamp.date(): int(total) for stamp, total in zip(history["date"], history[TARGET])}
     result = predict_frame(models, build_features(inputs, actuals))

@@ -31,7 +31,7 @@ if submitted:
         st.error(str(error))
     else:
         st.metric("Expected guests", forecast["guests"])
-        st.caption(f"Likely range: {forecast['low']} to {forecast['high']}. In testing, ranges were too narrow.")
+        st.caption(f"Likely range: {forecast['low']} to {forecast['high']}. Ranges can be too narrow; see docs/evaluation.md.")
         st.caption(
             f"Weather: {weather['temp_c']:.0f} °C, {weather['rain_mm']:.1f} mm rain "
             f"({WEATHER_SOURCES[weather['source']]})."

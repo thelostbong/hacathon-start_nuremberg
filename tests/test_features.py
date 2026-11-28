@@ -86,12 +86,14 @@ class TrainingFrameTest(unittest.TestCase):
         self.assertTrue(self.frame["date"].is_monotonic_increasing)
         self.assertEqual(sorted(self.frame["days_ahead"][:4]), [0, 1, 3, 7])
 
-    def test_booked_guests_estimate(self):
+    def test_booked_guests_ignore_what_is_only_known_after_the_day(self):
         history = self.history.head(1).assign(reservations_count=16, reserved_guests=60)
         curve = pd.DataFrame({"date": history["date"].iloc[0], "days_ahead": [7, 3, 1, 0],
-                              "reservations_so_far": [7, 11, 14, 16]})
-        frame = training_frame(history, curve).sort_values("days_ahead", ascending=False)
-        self.assertEqual(list(frame["booked_guests_so_far"]), [26, 41, 52, 60])
+                              "reservations_so_far": [7, 11, 14, 16], "guests_so_far": [20, 41, 55, 60]})
+        later = history.assign(reservations_count=40, reserved_guests=120)
+        for frame in (training_frame(history, curve), training_frame(later, curve)):
+            frame = frame.sort_values("days_ahead", ascending=False)
+            self.assertEqual(list(frame["booked_guests_so_far"]), [20, 41, 55, 60])
 
     def test_event_flag_and_targets_match_history(self):
         same_day = self.frame[self.frame["days_ahead"] == 0]

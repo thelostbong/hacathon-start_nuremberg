@@ -8,18 +8,18 @@ Written by `python -m src.evaluate`. Do not edit by hand.
 - The 3 months before the test period are used for early stopping. The model trains on the data before them. No test row is used for training or early stopping.
 - The baseline is fitted on all data before the test period, including those 3 months.
 - Test weather is observed weather, not a forecast. Errors with a weather forecast are likely to be larger.
-- Booked guests so far are estimated from booking counts and the final reserved guests, assuming early and late bookings have the same average party size.
+- Guests booked so far are simulated: each synthetic booking has a random party size, and only bookings made by then are counted. Real booking behaviour, such as large groups booking early or late, is not simulated.
 - Lag features of a test day may use actual guest totals of earlier test days, at least 8 days before it.
 
 ## Mean absolute error (guests, lower is better)
 
 | days_ahead | rows | Baseline | Model | Model minus baseline |
 | --- | --- | --- | --- | --- |
-| overall | 736 | 12.57 | 11.03 | -1.53 |
-| 0 | 184 | 11.88 | 9.95 | -1.93 |
-| 1 | 184 | 12.18 | 10.49 | -1.68 |
-| 3 | 184 | 12.79 | 11.40 | -1.39 |
-| 7 | 184 | 13.42 | 12.29 | -1.13 |
+| overall | 736 | 12.91 | 11.34 | -1.57 |
+| 0 | 184 | 11.88 | 10.18 | -1.69 |
+| 1 | 184 | 12.26 | 10.69 | -1.57 |
+| 3 | 184 | 13.44 | 11.86 | -1.59 |
+| 7 | 184 | 14.07 | 12.62 | -1.44 |
 
 ## Range coverage
 
@@ -27,29 +27,29 @@ Share of test rows with actual guests inside low to high. The nominal share is 8
 
 | days_ahead | rows | Coverage |
 | --- | --- | --- |
-| 0 | 184 | 73.9% |
-| 1 | 184 | 75.5% |
-| 3 | 184 | 70.1% |
+| 0 | 184 | 73.4% |
+| 1 | 184 | 72.8% |
+| 3 | 184 | 71.7% |
 | 7 | 184 | 78.3% |
 
 ## Feature importance (guests model, by gain)
 
 | Feature | Gain | Share |
 | --- | --- | --- |
-| weekday | 20184 | 22.5% |
-| booked_guests_so_far | 14966 | 16.7% |
-| same_weekday_mean | 14447 | 16.1% |
-| rain_mm | 11161 | 12.5% |
-| day_of_year | 8011 | 8.9% |
-| temp_c | 6037 | 6.7% |
-| days_ahead | 5032 | 5.6% |
-| recent_mean | 3386 | 3.8% |
-| is_event | 3341 | 3.7% |
-| month | 1510 | 1.7% |
-| is_public_holiday | 655 | 0.7% |
-| is_school_holiday | 642 | 0.7% |
-| is_day_before_holiday | 188 | 0.2% |
+| weekday | 20456 | 24.0% |
+| same_weekday_mean | 13640 | 16.0% |
+| booked_guests_so_far | 12767 | 15.0% |
+| rain_mm | 10722 | 12.6% |
+| day_of_year | 8272 | 9.7% |
+| temp_c | 5854 | 6.9% |
+| days_ahead | 3982 | 4.7% |
+| is_event | 3674 | 4.3% |
+| recent_mean | 3334 | 3.9% |
+| month | 1228 | 1.4% |
+| is_school_holiday | 723 | 0.8% |
+| is_public_holiday | 674 | 0.8% |
+| is_day_before_holiday | 51 | 0.1% |
 
 ## Saved models
 
-The results above come from models that never trained on the test period. The models saved to `models/` are trained again afterwards, so these results do not measure them directly. Their trees are fitted on all data except the most recent 3 months. Those months are the early-stopping set: they choose the number of trees and are not fitted.
+The results above come from models that never trained on the test period. The models saved to `models/` are then trained on all data, with the number of trees that early stopping chose during the evaluation. These results do not measure the saved models directly.

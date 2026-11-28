@@ -103,8 +103,9 @@ def _intro(test: pd.DataFrame) -> list[str]:
         f"{VALID_MONTHS} months.",
         "- Test weather is observed weather, not a forecast. Errors with a weather forecast are "
         "likely to be larger.",
-        "- Booked guests so far are estimated from booking counts and the final reserved guests, "
-        "assuming early and late bookings have the same average party size.",
+        "- Guests booked so far are simulated: each synthetic booking has a random party size, and "
+        "only bookings made by then are counted. Real booking behaviour, such as large groups booking "
+        "early or late, is not simulated.",
         "- Lag features of a test day may use actual guest totals of earlier test days, at least "
         "8 days before it.",
     ]
@@ -115,9 +116,8 @@ def _final_models_note() -> list[str]:
         "## Saved models",
         "",
         "The results above come from models that never trained on the test period. The models saved "
-        "to `models/` are trained again afterwards, so these results do not measure them directly. "
-        f"Their trees are fitted on all data except the most recent {VALID_MONTHS} months. Those "
-        "months are the early-stopping set: they choose the number of trees and are not fitted.",
+        "to `models/` are then trained on all data, with the number of trees that early stopping chose "
+        "during the evaluation. These results do not measure the saved models directly.",
     ]
 
 
@@ -138,7 +138,8 @@ def build_report(
     return "\n\n".join("\n".join(section) for section in sections) + "\n"
 
 
-def _evaluate(frame: pd.DataFrame) -> str:
+def _evaluate(frame: pd.DataFrame) -> tuple[str, dict[str, int]]:
+    """Return the report and the number of rounds early stopping chose for each model."""
     from src.model import QUANTILES, predict_frame, train_models
 
     train, valid, test = time_split(frame)
@@ -147,24 +148,20 @@ def _evaluate(frame: pd.DataFrame) -> str:
     booster = models["guests"]
     gain = pd.Series(booster.feature_importance(importance_type="gain"), index=booster.feature_name())
     nominal = QUANTILES["high"] - QUANTILES["low"]
-    return build_report(test, baseline, predict_frame(models, test), gain, nominal)
-
-
-def _save_final_models(frame: pd.DataFrame) -> None:
-    from src.model import save_models, train_models
-
-    # shortcut: the latest months only pick the tree count; to fit them too, train_models
-    # needs a fixed number of rounds taken from the evaluation run.
-    save_models(train_models(*_split_latest(frame, VALID_MONTHS)))
+    report = build_report(test, baseline, predict_frame(models, test), gain, nominal)
+    rounds = {name: model.best_iteration for name, model in models.items()}
+    return report, rounds
 
 
 def run(report_path: Path = REPORT_PATH) -> None:
-    """Write the report, then save the final models."""
+    """Write the report, then train the final models on all data and save them."""
     from src.features import training_frame
+    from src.model import save_models, train_final
 
     frame = training_frame(load_history(), load_booking_curve())
-    report_path.write_text(_evaluate(frame), encoding="utf-8")
-    _save_final_models(frame)
+    report, rounds = _evaluate(frame)
+    report_path.write_text(report, encoding="utf-8")
+    save_models(train_final(frame, rounds))
 
 
 if __name__ == "__main__":

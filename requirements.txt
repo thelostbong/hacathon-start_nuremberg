@@ -1,8 +1,8 @@
 streamlit
-pandas
+pandas==2.2.2
 scikit-learn
 lightgbm==4.7.0
-numpy
+numpy==1.26.4
 holidays==0.109
 python-dateutil
 matplotlib

@@ -1,14 +1,13 @@
 # Phase 2 interfaces
 
-Agreed before the code, so the parts can be built in parallel. All restaurant data is synthetic.
+Written before the code, so the parts could be built in parallel. The team has not reviewed it yet. All restaurant data is synthetic.
 
 ## Booked guests so far
 
-The user knows how many guests are booked so far. The history only has the number of bookings
-at 7, 3, 1 and 0 days ahead, so training estimates
-`booked_guests_so_far = round(reserved_guests * reservations_so_far / reservations_count)`.
-This assumes early and late bookings have the same average party size. At 0 days ahead it equals
-`reserved_guests`.
+The user enters how many guests are booked so far. In training this is `guests_so_far` from
+`data/generated/booking_curve.csv`, given at 7, 3, 1 and 0 days ahead: the generator gives each
+synthetic booking a party size and counts the bookings made by then. At 0 days ahead it equals
+`reserved_guests`. It must never be calculated from values that are only known after the day.
 
 ## `src/features.py`
 
@@ -79,6 +78,8 @@ QUANTILES = {"low": 0.1, "high": 0.9}
 def train_models(train: pd.DataFrame, valid: pd.DataFrame) -> dict[str, lgb.Booster]
     # keys "guests" (MAE objective), "low", "high" (quantile); early stopping on valid;
     # deterministic, seeded with config.RANDOM_SEED
+def train_final(frame: pd.DataFrame, rounds: dict[str, int]) -> dict[str, lgb.Booster]
+    # all rows, a fixed number of rounds per model, no early stopping
 def predict_frame(models, frame: pd.DataFrame) -> pd.DataFrame
     # integer columns guests, low, high; 0 <= low <= guests <= high <= config.MAX_GUESTS_PER_DAY
 def save_models(models, directory: Path = MODELS_DIR) -> None   # LightGBM text files, no pickle
@@ -86,7 +87,8 @@ def load_models(directory: Path = MODELS_DIR) -> dict[str, lgb.Booster]
     # FileNotFoundError that says to run: python -m src.evaluate
 def predict(day: date, reserved_guests: int, local_event: bool = False,
             days_ahead: int | None = None, weather: dict | None = None) -> dict[str, int]
-    # {"guests", "low", "high"}. days_ahead defaults to max(0, day - today), capped at 7.
+    # {"guests", "low", "high"}. days_ahead defaults to max(0, day - today).
+    # days_ahead outside 0..7 raises ValueError.
     # weather defaults to get_weather(day). Negative reserved_guests raises ValueError.
 def forecast_week(start: date, reserved_by_day: dict[date, int]) -> dict[date, dict[str, int]]
     # the 7 days from start, days_ahead = 0..6 counted from start. A missing day raises
@@ -111,4 +113,5 @@ def coverage(actual, low, high) -> float   # share of actual values inside [low,
   `days_ahead`, and feature importance by gain. Writes `docs/evaluation.md`, stating that the data
   is synthetic and that test weather is observed weather, not a forecast.
 - Report the results as they come out, including where the model does not beat the baseline.
-- Then saves final models retrained on all data to `models/`.
+- Then saves final models retrained on all data to `models/`, using `train_final` with the
+  rounds that early stopping chose in the evaluation.
