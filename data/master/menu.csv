@@ -1,1 +1,17 @@
 item,category,price,share_of_orders
+Margherita,pizza,9.50,0.22
+Salami,pizza,11.50,0.17
+Prosciutto,pizza,11.50,0.08
+Funghi,pizza,11.00,0.08
+Prosciutto e Funghi,pizza,12.50,0.12
+Diavola,pizza,12.50,0.10
+Quattro Formaggi,pizza,13.00,0.08
+Vegetariana,pizza,12.00,0.07
+Tonno,pizza,12.50,0.05
+Marinara,pizza,8.50,0.03
+Helles 0.5l,drink,4.50,0.28
+Wheat Beer 0.5l,drink,4.80,0.14
+House Wine 0.2l,drink,5.50,0.12
+Cola 0.33l,drink,3.50,0.20
+Apple Spritzer 0.4l,drink,3.80,0.12
+Water 0.5l,drink,3.20,0.14

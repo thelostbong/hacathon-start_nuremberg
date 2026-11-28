@@ -1,1 +1,26 @@
 ingredient,current_stock,unit,shelf_life_days
+flour 00,50000,g,180
+fresh yeast,500,g,14
+salt,10000,g,720
+tomato sauce,15000,g,180
+olive oil,5000,ml,365
+mozzarella,12000,g,7
+basil,200,g,3
+salami,2500,g,21
+spicy salami,1500,g,21
+cooked ham,2500,g,10
+mushrooms,2000,g,5
+gorgonzola,800,g,14
+parmesan,1000,g,60
+provolone,800,g,30
+bell pepper,800,g,7
+zucchini,800,g,7
+red onion,1500,g,21
+tuna,1500,g,365
+garlic,300,g,30
+helles beer,100000,ml,90
+wheat beer,50000,ml,90
+house wine,20000,ml,365
+cola bottle,120,pcs,180
+apple juice,12000,ml,90
+sparkling water,40000,ml,365

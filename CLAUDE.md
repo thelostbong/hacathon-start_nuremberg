@@ -42,8 +42,11 @@ The plan is in `restaurant_ai_project_plan.md`.
 - Python is also done only when `python -m unittest discover -s tests -t .` passes.
   The hook and `node checks/all.mjs` do not run Python.
 - `predict()` returns `{"guests": int, "low": int, "high": int}`. Agree with the team before changing it.
-- The "do not invent" rule covers `data/master/`, staffing ratios and ordering rules.
-  Synthetic history in `data/generated/` is allowed and must be labelled synthetic wherever shown.
+- `data/master/` and `docs/decisions.md` hold demo assumptions the user asked Claude to choose
+  on 2026-11-28. No business has confirmed them. Never present them as real.
+- Do not invent staffing ratios or ordering rules beyond the plan without asking.
+- Synthetic history in `data/generated/` must be labelled synthetic wherever shown.
+  Change it through `src/data_generator.py`, never by hand.
 - Supplier emails are drafts. Nothing is sent without the manager's approval.
 - `site/` and `cases/` still hold the sample painting helper. Replace them only when the team
   has confirmed restaurant cases.

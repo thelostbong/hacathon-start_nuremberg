@@ -1,1 +1,26 @@
 ingredient,supplier,lead_time_days,min_order,email
+flour 00,Demo Italian Wholesale,3,25000,orders@italian-wholesale.example
+fresh yeast,Demo Italian Wholesale,3,500,orders@italian-wholesale.example
+salt,Demo Italian Wholesale,3,5000,orders@italian-wholesale.example
+tomato sauce,Demo Italian Wholesale,3,10000,orders@italian-wholesale.example
+olive oil,Demo Italian Wholesale,3,5000,orders@italian-wholesale.example
+mozzarella,Demo Dairy and Deli,2,5000,orders@dairy-deli.example
+basil,Demo Fresh Produce,1,100,orders@fresh-produce.example
+salami,Demo Dairy and Deli,2,1000,orders@dairy-deli.example
+spicy salami,Demo Dairy and Deli,2,1000,orders@dairy-deli.example
+cooked ham,Demo Dairy and Deli,2,1000,orders@dairy-deli.example
+mushrooms,Demo Fresh Produce,1,1000,orders@fresh-produce.example
+gorgonzola,Demo Dairy and Deli,2,500,orders@dairy-deli.example
+parmesan,Demo Dairy and Deli,2,500,orders@dairy-deli.example
+provolone,Demo Dairy and Deli,2,500,orders@dairy-deli.example
+bell pepper,Demo Fresh Produce,1,1000,orders@fresh-produce.example
+zucchini,Demo Fresh Produce,1,1000,orders@fresh-produce.example
+red onion,Demo Fresh Produce,1,1000,orders@fresh-produce.example
+tuna,Demo Italian Wholesale,3,1600,orders@italian-wholesale.example
+garlic,Demo Fresh Produce,1,250,orders@fresh-produce.example
+helles beer,Demo Drinks Distributor,2,30000,orders@drinks.example
+wheat beer,Demo Drinks Distributor,2,30000,orders@drinks.example
+house wine,Demo Drinks Distributor,2,6000,orders@drinks.example
+cola bottle,Demo Drinks Distributor,2,48,orders@drinks.example
+apple juice,Demo Drinks Distributor,2,6000,orders@drinks.example
+sparkling water,Demo Drinks Distributor,2,24000,orders@drinks.example

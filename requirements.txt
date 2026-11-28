@@ -2,4 +2,6 @@ streamlit
 pandas
 scikit-learn
 lightgbm
-holidays
+holidays==0.109
+python-dateutil
+matplotlib

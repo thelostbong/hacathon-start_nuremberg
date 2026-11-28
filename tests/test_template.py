@@ -1,4 +1,4 @@
-"""Smoke test for the template. Standard library only, so CI needs no install."""
+"""Smoke test: the modules import and every table is well formed."""
 import csv
 import importlib
 import unittest

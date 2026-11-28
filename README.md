@@ -2,7 +2,9 @@
 
 Forecast the number of guests, then derive staffing, prep, stock needs and supplier orders.
 
-**Status: template.** The module interfaces and table headers exist. The logic is not built yet.
+**Status: Phases 0 and 1 are done**, pending team review. The synthetic data is ready. The forecast,
+decision logic and dashboard are not built yet. See [docs/decisions.md](docs/decisions.md),
+[docs/tasks.md](docs/tasks.md) and the [data description](data/README.md).
 The full plan, phases and team roles are in [restaurant_ai_project_plan.md](restaurant_ai_project_plan.md).
 
 ## Run it
@@ -35,7 +37,8 @@ node tools/basic-ci.mjs
 | `data/raw`, `data/generated`, `data/master` | Weather and holidays, synthetic history, business tables | Members 1 and 3 |
 | `notebooks/`, `models/`, `tests/` | Exploration, saved models, tests | All |
 
-The CSV files contain column headers only.
+The restaurant data is synthetic and the menu, stock and suppliers are demo values.
+Weather and holidays are real.
 
 ## Team workflow
 

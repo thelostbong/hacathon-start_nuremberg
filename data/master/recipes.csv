@@ -1,1 +1,83 @@
 item,ingredient,quantity,unit
+Margherita,flour 00,155,g
+Margherita,fresh yeast,0.5,g
+Margherita,salt,4,g
+Margherita,tomato sauce,70,g
+Margherita,olive oil,5,ml
+Salami,flour 00,155,g
+Salami,fresh yeast,0.5,g
+Salami,salt,4,g
+Salami,tomato sauce,70,g
+Salami,olive oil,5,ml
+Prosciutto,flour 00,155,g
+Prosciutto,fresh yeast,0.5,g
+Prosciutto,salt,4,g
+Prosciutto,tomato sauce,70,g
+Prosciutto,olive oil,5,ml
+Funghi,flour 00,155,g
+Funghi,fresh yeast,0.5,g
+Funghi,salt,4,g
+Funghi,tomato sauce,70,g
+Funghi,olive oil,5,ml
+Prosciutto e Funghi,flour 00,155,g
+Prosciutto e Funghi,fresh yeast,0.5,g
+Prosciutto e Funghi,salt,4,g
+Prosciutto e Funghi,tomato sauce,70,g
+Prosciutto e Funghi,olive oil,5,ml
+Diavola,flour 00,155,g
+Diavola,fresh yeast,0.5,g
+Diavola,salt,4,g
+Diavola,tomato sauce,70,g
+Diavola,olive oil,5,ml
+Quattro Formaggi,flour 00,155,g
+Quattro Formaggi,fresh yeast,0.5,g
+Quattro Formaggi,salt,4,g
+Quattro Formaggi,tomato sauce,70,g
+Quattro Formaggi,olive oil,5,ml
+Vegetariana,flour 00,155,g
+Vegetariana,fresh yeast,0.5,g
+Vegetariana,salt,4,g
+Vegetariana,tomato sauce,70,g
+Vegetariana,olive oil,5,ml
+Tonno,flour 00,155,g
+Tonno,fresh yeast,0.5,g
+Tonno,salt,4,g
+Tonno,tomato sauce,70,g
+Tonno,olive oil,5,ml
+Marinara,flour 00,155,g
+Marinara,fresh yeast,0.5,g
+Marinara,salt,4,g
+Marinara,tomato sauce,70,g
+Marinara,olive oil,5,ml
+Margherita,mozzarella,80,g
+Margherita,basil,3,g
+Salami,mozzarella,80,g
+Salami,salami,60,g
+Prosciutto,mozzarella,80,g
+Prosciutto,cooked ham,70,g
+Funghi,mozzarella,80,g
+Funghi,mushrooms,70,g
+Prosciutto e Funghi,mozzarella,80,g
+Prosciutto e Funghi,cooked ham,50,g
+Prosciutto e Funghi,mushrooms,50,g
+Diavola,mozzarella,80,g
+Diavola,spicy salami,60,g
+Quattro Formaggi,mozzarella,70,g
+Quattro Formaggi,gorgonzola,30,g
+Quattro Formaggi,parmesan,15,g
+Quattro Formaggi,provolone,30,g
+Vegetariana,mozzarella,80,g
+Vegetariana,bell pepper,40,g
+Vegetariana,zucchini,40,g
+Vegetariana,red onion,20,g
+Tonno,mozzarella,80,g
+Tonno,tuna,60,g
+Tonno,red onion,25,g
+Marinara,garlic,5,g
+Helles 0.5l,helles beer,500,ml
+Wheat Beer 0.5l,wheat beer,500,ml
+House Wine 0.2l,house wine,200,ml
+Cola 0.33l,cola bottle,1,pcs
+Apple Spritzer 0.4l,apple juice,200,ml
+Apple Spritzer 0.4l,sparkling water,200,ml
+Water 0.5l,sparkling water,500,ml
