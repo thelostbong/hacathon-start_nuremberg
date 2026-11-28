@@ -19,7 +19,7 @@ class MissingDataError(RuntimeError):
 def load_rules(path: Path = MASTER_DIR / "rules.csv") -> dict[str, float]:
     """rules.csv: rule,value,unit,confirmed_by. A rule without confirmed_by is refused."""
     rules: dict[str, float] = {}
-    for line, row in _read_rows(path):
+    for line, row in read_rows(path, ("rule", "value", "confirmed_by")):
         name, value = _parse_row(line, row)
         if name in rules:
             raise MissingDataError(f"rule '{name}' is listed more than once")
@@ -29,7 +29,13 @@ def load_rules(path: Path = MASTER_DIR / "rules.csv") -> dict[str, float]:
     return rules
 
 
-def _read_rows(path: Path) -> list[tuple[int, dict]]:
+def has_only_header(path: Path) -> bool:
+    """True for a rules.csv the team has not filled in yet. An empty file does not count."""
+    rows = read_rows(path, ("rule", "value", "confirmed_by"))
+    return not rows and bool(path.read_text(encoding="utf-8-sig").strip())
+
+
+def read_rows(path: Path, columns: tuple[str, ...]) -> list[tuple[int, dict]]:
     """Rows with their line number. Blank rows such as Excel's ',,,' are skipped."""
     try:
         # utf-8-sig: Excel's "CSV UTF-8" starts the file with a byte order mark.
@@ -39,7 +45,7 @@ def _read_rows(path: Path) -> list[tuple[int, dict]]:
             rows = [(reader.line_num, row) for row in reader]
     except UnicodeDecodeError as error:
         raise MissingDataError(f"{path} is not UTF-8. In Excel, save it as 'CSV UTF-8'.") from error
-    missing = {"rule", "value", "confirmed_by"} - set(header)
+    missing = set(columns) - set(header)
     if header and missing:
         raise MissingDataError(f"{path} is missing column(s) {', '.join(sorted(missing))}. "
                                "Separate columns with a comma.")

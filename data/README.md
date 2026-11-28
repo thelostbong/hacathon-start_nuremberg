@@ -29,17 +29,29 @@ Public holidays come from the `holidays` Python package while the data is genera
 
 ## Staffing rules
 
-`master/rules.csv` holds only its header. `src/staffing.py` refuses to run until the team adds these
-rows. Each needs a number above 0 and the name of whoever confirmed it. Only the team fills this in.
+Two files:
+
+- `master/rules.csv` is for **confirmed** ratios. It holds only its header. Only the team fills it in.
+- `demo/staffing_demo.csv` holds **demo values that no business has confirmed**, approved by the project
+  owner on 2026-11-28: 1 server per 20 guests per shift, 1 cook per 30 pizzas and 1 bar person per 60
+  drinks in the busiest hour, 35% of the day at lunch (65% at dinner), 40% of a shift in its busiest hour.
+
+While `rules.csv` has only its header, the planner uses the demo ratios and says so. Once it has any
+row, all three ratios below must be there and confirmed, or planning stops with a message. There is no
+silent fallback. The lunch and busiest-hour shares always come from the demo file.
 
 | `rule` | Meaning |
 | --- | --- |
 | `guests_per_server` | Guests one server looks after in one shift |
 | `pizzas_per_cook_hour` | Pizzas one cook makes in an hour |
-| `drinks_per_bar_staff` | Drinks one bar person serves in the period passed as `drinks` |
+| `drinks_per_bar_staff` | Drinks one bar person serves in the busiest hour |
 
-`plan_staff` works on the numbers it is given. For a shift plan, pass one shift's guests and drinks
-and the pizzas of its busiest hour. Nothing splits the daily forecast into shifts yet.
+## Waiting orders
+
+`local/pending_orders.csv` is written by the app when you record a placed order. It stays on your
+computer (not in git) and stops the same shortfall from being ordered again. A delivery is counted from
+its arrival date. When it arrives, add it to `master/inventory.csv` **and delete its row**, or it is
+counted twice. A row whose date has passed is not counted and shows a warning.
 
 ## Stock age
 

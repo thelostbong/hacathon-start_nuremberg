@@ -1,0 +1,6 @@
+rule,value,unit
+guests_per_server,20,guests per server per shift
+pizzas_per_cook_hour,30,pizzas per cook per hour
+drinks_per_bar_staff,60,drinks per bar person in the busiest hour
+lunch_share,0.35,share of the day at lunch (dinner gets the rest)
+peak_hour_share,0.40,share of a shift's pizzas and drinks in the busiest hour

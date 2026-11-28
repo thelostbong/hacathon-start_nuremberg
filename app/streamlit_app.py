@@ -1,48 +1,195 @@
 """Run from the project root: streamlit run app/streamlit_app.py"""
+import hashlib
 import sys
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.config import MAX_GUESTS_PER_DAY  # noqa: E402
-from src.model import MAX_DAYS_AHEAD, forecast_warnings, predict  # noqa: E402
-from src.weather import get_weather  # noqa: E402
+from src.inventory import load_inventory  # noqa: E402
+from src.master import MissingDataError  # noqa: E402
+from src.pending import add_order, load_pending, save_pending  # noqa: E402
+from src.planner import (  # noqa: E402
+    plan_week, prep_summary, staff_lines, stock_table, typical_bookings, week_dates,
+)
 
 WEATHER_SOURCES = {
     "history": "observed weather",
     "forecast": "Open-Meteo forecast",
     "typical": "typical weather for this month, because no forecast is available",
 }
+BOOKED, EVENT = "Guests booked so far", "Local event"
 
-st.title("Demand and inventory planner")
-st.caption("The forecast is trained on synthetic restaurant data, not real sales.")
 
-with st.form("day"):
+def bookings_form(today: date) -> None:
+    """Keep the submitted week in the session, so later clicks do not lose it."""
+    typical = typical_bookings(today)
+    table = pd.DataFrame({"Date": [f"{day:%a %d %b}" for day in typical],
+                          BOOKED: list(typical.values()), EVENT: False})
+    with st.form("week"):
+        st.caption("The booked guests are prefilled with typical numbers from the synthetic history. "
+                   "Replace them with your bookings.")
+        edited = st.data_editor(
+            table, hide_index=True, disabled=["Date"], key="bookings", use_container_width=True,
+            column_config={BOOKED: st.column_config.NumberColumn(
+                min_value=0, max_value=MAX_GUESTS_PER_DAY, step=1, required=True)})
+        if st.form_submit_button("Plan the week"):
+            if edited[BOOKED].isna().any():
+                st.error("Enter the booked guests for every day (0 if there are none).")
+                return
+            days = week_dates(today)
+            st.session_state["week_inputs"] = {
+                "today": today,
+                "bookings": {day: int(n) for day, n in zip(days, edited[BOOKED])},
+                "events": {day for day, ticked in zip(days, edited[EVENT]) if ticked},
+            }
+
+
+def show_overview(plan: dict) -> None:
+    st.subheader("7-day overview")
+    st.dataframe(pd.DataFrame([{
+        "Day": f"{d['date']:%a %d %b}",
+        "Expected guests": d["forecast"]["guests"],
+        "Range": f"{d['forecast']['low']} to {d['forecast']['high']}",
+        "Dough balls": sum(d["expected"]["pizzas"].values()),
+        "Staff lunch / dinner": " / ".join(str(sum(s.values())) for s in d["expected"]["staff"].values()),
+        "Check": "⚠️ see day" if d["warnings"] else "",
+    } for d in plan["days"]]), hide_index=True, use_container_width=True)
+
+
+def show_forecast(day: dict) -> None:
+    for warning in day["warnings"]:
+        st.warning(warning)
+    st.metric("Expected guests", day["forecast"]["guests"])
+    st.caption(f"Likely range: {day['forecast']['low']} to {day['forecast']['high']}. "
+               "Ranges can be too narrow; see docs/evaluation.md.")
+    weather = day["weather"]
+    st.caption(f"Weather: {weather['temp_c']:.0f} °C, {weather['rain_mm']:.1f} mm rain "
+               f"({WEATHER_SOURCES.get(weather['source'], weather['source'])}).")
+
+
+def show_staff(day: dict, confirmed: bool, lunch_share: float, peak_share: float) -> None:
+    st.subheader("Staff plan")
+    source = ("Staffing ratios come from your confirmed rules." if confirmed
+              else "Staffing ratios are DEMO values that no business has confirmed.")
+    st.info(f"{source} The split ({lunch_share:.0%} lunch, {1 - lunch_share:.0%} dinner) and the busiest "
+            f"hour ({peak_share:.0%} of a shift) are demo assumptions.")
+    for line in staff_lines(day):
+        st.markdown(f"**{line}**")
+    st.caption(f"If it is a busy day ({day['busy']['guests']} guests): "
+               + "; ".join(staff_lines(day, "busy")))
+
+
+def show_prep(day: dict) -> None:
+    st.subheader("Prep list")
+    st.markdown(f"**{prep_summary(day)}**")
+    pizzas, ingredients = st.columns(2)
+    pizzas.dataframe(pd.DataFrame(
+        [{"Pizza": name, "Prep": count, "If busy": day["busy"]["pizzas"][name]}
+         for name, count in day["expected"]["pizzas"].items()]), hide_index=True, use_container_width=True)
+    ingredients.dataframe(pd.DataFrame(
+        [{"Ingredient": name, "Quantity": f"{quantity:,.0f} {unit}"}
+         for name, (quantity, unit) in day["ingredients"].items()]),
+        hide_index=True, use_container_width=True)
+
+
+def show_inventory(plan: dict) -> None:
+    st.subheader("Inventory status")
+    st.caption("Next 7 days with the upper forecast. Stock levels are demo values from "
+               "data/master/inventory.csv, taken as the stock before today's service.")
+    if plan["late"]:
+        names = ", ".join(item["ingredient"] for item in plan["late"])
+        st.error(f"Shortage before delivery: {names}. A new order cannot arrive in time, "
+                 "whatever the colour below says.")
+    st.dataframe(pd.DataFrame(stock_table(plan)), hide_index=True, use_container_width=True)
+
+
+def show_orders(plan: dict) -> None:
+    st.subheader("Orders and email draft")
+    st.caption("Suppliers are made up. Nothing is ever sent from this app.")
+    if plan["warnings"]:
+        st.warning("\n".join(f"- {warning}" for warning in plan["warnings"]))
+    if not plan["orders"]:
+        st.success("Nothing new to order. Check the warnings and shortages above.")
+    for supplier, lines in plan["orders"].items():
+        with st.expander(f"{supplier}: {len(lines)} item(s)"):
+            show_supplier(supplier, lines, plan["emails"][supplier], plan["today"])
+
+
+def show_supplier(supplier: str, lines: list[dict], draft: str, today: date) -> None:
+    st.dataframe(pd.DataFrame(
+        [{"Ingredient": line["ingredient"], "Order": f"{line['quantity']:g} {line['unit']}",
+          "Raised to supplier minimum": "yes" if line["minimum_applied"] else ""} for line in lines]),
+        hide_index=True, use_container_width=True)
+    st.code(draft, language=None)
+    # The key follows the draft, so a changed order has to be approved again.
+    version = hashlib.sha256(draft.encode()).hexdigest()[:12]
+    if not st.checkbox("I checked this order and approve the draft", key=f"approve-{supplier}-{version}"):
+        return
+    st.download_button("Download approved draft", draft, file_name=f"order-{supplier}.txt",
+                       key=f"download-{supplier}-{version}")
+    st.caption("Send it yourself. Then record it here, so it is not ordered again.")
+    if st.button("I placed this order: record it", key=f"placed-{supplier}-{version}"):
+        try:
+            add_order(lines, today)
+        except (OSError, ValueError) as error:
+            st.error(f"The order was not recorded: {error}")
+        else:
+            st.rerun()
+
+
+def show_pending() -> None:
+    st.subheader("Orders waiting for delivery")
+    st.caption("Saved on this computer. When a delivery arrives, add it to data/master/inventory.csv "
+               "and delete its row here. If it is late, change the date.")
+    rows = load_pending()
+    table = pd.DataFrame(rows, columns=["ingredient", "quantity", "arrival_date"])
+    version = hashlib.sha256(table.to_csv().encode()).hexdigest()[:12]
+    edited = st.data_editor(
+        table, num_rows="dynamic", hide_index=True, key=f"pending-{version}", use_container_width=True,
+        column_config={
+            "ingredient": st.column_config.SelectboxColumn(options=sorted(load_inventory()), required=True),
+            "quantity": st.column_config.NumberColumn(min_value=0.0, required=True),
+            "arrival_date": st.column_config.DateColumn(required=True),
+        })
+    if st.button("Save waiting orders"):
+        try:
+            save_pending([
+                {"ingredient": r["ingredient"], "quantity": r["quantity"],
+                 "arrival_date": None if pd.isna(r["arrival_date"]) else pd.Timestamp(r["arrival_date"]).date()}
+                for r in edited.to_dict("records")])
+        except (OSError, ValueError) as error:
+            st.error(f"Not saved: {error}")
+        else:
+            st.rerun()
+
+
+def main() -> None:
+    st.title("Demand and inventory planner")
+    st.caption("The forecast is trained on synthetic restaurant data, not real sales.")
     today = date.today()
-    day = st.date_input("Date", value=today, min_value=today, max_value=today + timedelta(MAX_DAYS_AHEAD))
-    reserved_guests = st.number_input("Guests booked so far", min_value=0, max_value=MAX_GUESTS_PER_DAY, step=1)
-    local_event = st.checkbox("Local event")
-    submitted = st.form_submit_button("Plan this day")
-
-if submitted:
     try:
-        weather = get_weather(day)
-        forecast = predict(day, int(reserved_guests), local_event, weather=weather)
-        warnings = forecast_warnings(day, int(reserved_guests))
-    except (FileNotFoundError, ValueError) as error:
+        bookings_form(today)
+        week = st.session_state.get("week_inputs")
+        if week and week["today"] == today:
+            plan = plan_week(today, week["bookings"], week["events"], load_pending())
+            show_overview(plan)
+            labels = {f"{d['date']:%A %d %B}": d for d in plan["days"]}
+            day = labels[st.selectbox("Show day", list(labels))]
+            show_forecast(day)
+            rules = plan["assumptions"]
+            show_staff(day, rules.ratios_confirmed, rules.lunch_share, rules.peak_hour_share)
+            show_prep(day)
+            show_inventory(plan)
+            show_orders(plan)
+        else:
+            st.info("Check the booked guests above, then choose Plan the week.")
+        show_pending()
+    except (OSError, ValueError, MissingDataError) as error:
         st.error(str(error))
-    else:
-        for warning in warnings:
-            st.warning(warning)
-        st.metric("Expected guests", forecast["guests"])
-        st.caption(f"Likely range: {forecast['low']} to {forecast['high']}. Ranges can be too narrow; see docs/evaluation.md.")
-        st.caption(
-            f"Weather: {weather['temp_c']:.0f} °C, {weather['rain_mm']:.1f} mm rain "
-            f"({WEATHER_SOURCES[weather['source']]})."
-        )
 
-for heading in ("Staff plan", "Prep list", "Inventory status", "Orders and email draft", "7-day overview"):
-    st.subheader(heading)
-    st.write("Not built yet.")
+
+main()

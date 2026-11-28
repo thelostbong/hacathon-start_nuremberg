@@ -43,6 +43,10 @@ The plan is in `restaurant_ai_project_plan.md`.
   The hook and `node checks/all.mjs` do not run Python.
 - The forecast parts follow `docs/phase2_interfaces.md`. After changing data, features or the model,
   run `python -m src.evaluate`. Never tune model settings against the test months.
+- Phase 3 follows `docs/phase3_interfaces.md`. `data/demo/staffing_demo.csv` holds demo values the
+  project owner approved. Label them as unconfirmed wherever shown. Never copy them into
+  `data/master/rules.csv`, which is only for rules the business confirmed.
+- Add every new test file to a stage in `tools/phase_ci.py`.
 - `predict()` returns `{"guests": int, "low": int, "high": int}`. Agree with the team before changing it.
 - `data/master/` and `docs/decisions.md` hold demo assumptions the user asked Claude to choose
   on 2026-11-28. No business has confirmed them. Never present them as real.

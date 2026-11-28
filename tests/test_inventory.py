@@ -176,6 +176,99 @@ class StockAgeNoteTest(unittest.TestCase):
         self.assertFalse(any("may be older than counted" in w for w in plan["warnings"]))
 
 
+class DeliveryTest(unittest.TestCase):
+    """Recorded deliveries: usable from arrival until shelf life ends, first-expiring-first-out."""
+
+    def plan(self, days, deliveries, stock=0, shelf=3, lead=1):
+        inventory = {"basil": {"stock": stock, "unit": "g", "shelf_life_days": shelf}}
+        suppliers = {"basil": dict(SUPPLIERS["basil"], lead_time_days=lead)}
+        return purchase_plan(days, inventory, suppliers, fake_needs, deliveries=deliveries)
+
+    def status(self, days, deliveries, stock=0, shelf=3):
+        inventory = {"basil": {"stock": stock, "unit": "g", "shelf_life_days": shelf},
+                     "dough": {"stock": 10**9, "unit": "g", "shelf_life_days": 999}}
+        return stock_status(days, inventory, fake_needs, deliveries=deliveries)["basil"]
+
+    def basil_orders(self, plan):
+        return [line["quantity"] for lines in plan["orders"].values() for line in lines
+                if line["ingredient"] == "basil"]
+
+    def test_covering_delivery_stops_a_second_order(self):
+        plan = self.plan([{}, {"A": 50}, {"A": 50}], {"basil": [(200, 1)]})
+        self.assertEqual(self.basil_orders(plan), [])
+        self.assertEqual(plan["late"], [])
+
+    def test_only_the_uncovered_part_is_ordered(self):
+        plan = self.plan([{}, {"A": 50}, {"A": 50}], {"basil": [(150, 1)]})
+        self.assertEqual(self.basil_orders(plan), [50])
+        self.assertEqual(plan["orders"]["S2"][0]["needed_from"], 2)
+
+    def test_delivery_arriving_too_late_does_not_hide_a_shortage(self):
+        plan = self.plan([{}, {"A": 50}, {"A": 50}], {"basil": [(500, 2)]})
+        self.assertEqual(self.basil_orders(plan), [100])
+        self.assertEqual(plan["orders"]["S2"][0]["needed_from"], 1)
+
+    def test_expired_delivery_does_not_hide_a_shortage(self):
+        # arrives day 0, shelf 2: usable on days 0 and 1 only
+        plan = self.plan([{}, {}, {"A": 50}], {"basil": [(500, 0)]}, shelf=2)
+        self.assertEqual(self.basil_orders(plan), [100])
+        self.assertEqual(self.status([{}, {}, {"A": 50}], {"basil": [(500, 0)]}, shelf=2), "yellow")
+
+    def test_batch_that_expires_first_is_used_first(self):
+        # stock lasts days 0-2, the delivery days 1-3: stock must be used first so day 3 is covered
+        days = [{}, {"A": 50}, {}, {"A": 50}]
+        plan = self.plan(days, {"basil": [(100, 1)]}, stock=100)
+        self.assertEqual(self.basil_orders(plan), [])
+        self.assertEqual(self.status(days, {"basil": [(100, 1)]}, stock=100), "green")
+
+    def test_order_of_the_delivery_list_does_not_matter(self):
+        plan = self.plan([{}, {}, {"A": 50}, {"A": 50}], {"basil": [(100, 2), (100, 0)]})
+        self.assertEqual(self.basil_orders(plan), [])
+
+    def test_late_shortage_is_listed_and_warned(self):
+        plan = self.plan([{}, {"A": 30}, {"A": 20}], {}, lead=3)
+        self.assertEqual(plan["late"], [{"ingredient": "basil", "quantity": 100, "unit": "g", "first_day": 1}])
+        self.assertTrue(any("short by 100 g before a delivery can arrive" in w for w in plan["warnings"]))
+
+    def test_recorded_delivery_removes_a_late_shortage(self):
+        plan = self.plan([{"A": 50}], {"basil": [(100, 0)]}, lead=3)
+        self.assertEqual(plan["late"], [])
+        self.assertFalse(any("short by" in w for w in plan["warnings"]))
+
+    def test_line_says_needed_from_and_lead_time(self):
+        line = self.plan([{"A": 5}, {}, {}, {"A": 5}], {}, shelf=5, lead=2)["orders"]["S2"][0]
+        self.assertEqual((line["needed_from"], line["lead_time_days"]), (3, 2))
+
+    def test_delivery_leftover_expiring_inside_the_horizon_warns(self):
+        warnings = self.plan([{}, {"A": 50}, {}, {}, {}, {}], {"basil": [(300, 1)]})["warnings"]
+        self.assertTrue(any("200 g" in w and "delivery arriving on day 1" in w and "may spoil" in w
+                            for w in warnings), warnings)
+
+    def test_delivery_that_outlives_the_horizon_does_not_warn(self):
+        warnings = self.plan([{}, {"A": 50}, {}, {}], {"basil": [(300, 1)]})["warnings"]
+        self.assertFalse(any("may spoil" in w for w in warnings), warnings)
+
+    def test_current_stock_is_used_before_a_same_day_delivery(self):
+        warnings = self.plan([{"A": 50}] + [{}] * 5, {"basil": [(100, 0)]}, stock=100)["warnings"]
+        self.assertFalse(any("of current stock is left" in w for w in warnings), warnings)
+        self.assertTrue(any("delivery arriving on day 0" in w for w in warnings), warnings)
+
+    def test_bad_delivery_is_refused(self):
+        for entry, field in (((float("nan"), 1), "delivery quantity"), ((float("inf"), 1), "delivery quantity"),
+                             ((-5.0, 1), "delivery quantity"), ((5.0, -1), "delivery day"),
+                             ((5.0, 1.5), "delivery day")):
+            with self.subTest(entry=entry):
+                with self.assertRaisesRegex(ValueError, f"basil.*{field}"):
+                    self.plan([{"A": 1}], {"basil": [entry]})
+                with self.assertRaisesRegex(ValueError, f"basil.*{field}"):
+                    self.status([{"A": 1}], {"basil": [entry]})
+
+    def test_caller_data_is_not_changed(self):
+        deliveries = {"basil": [(100, 1)]}
+        self.plan([{}, {"A": 50}], deliveries)
+        self.assertEqual(deliveries, {"basil": [(100, 1)]})
+
+
 class BadStockTest(unittest.TestCase):
     """Bad stock data must never look like enough stock."""
 

@@ -21,10 +21,12 @@ Tick a box in the pull request that finishes the task.
 - [ ] Each member reviews another member's part
 
 ## Phase 3: Decision logic
-- [x] Member 3: staffing, prep, inventory and ordering logic (staffing still needs confirmed rules)
-- [ ] Member 2: connect the model and sanity-check numbers
-- [ ] Member 4: email draft and integration
-- [ ] Member 1: test busy Saturday, rainy Monday, holiday, empty stock
+- [x] Member 3: staffing, prep, inventory and ordering logic (staffing uses demo values until the team confirms rules)
+- [x] Member 2: connect the model and sanity-check numbers
+- [x] Member 4: email draft and integration
+- [x] Member 1: test busy Saturday, rainy Monday, holiday, empty stock
+- [ ] Each member reviews another member's part
+- [ ] Team supplies confirmed staffing rules
 
 ## Phase 4: App
 - [ ] Member 4: dashboard

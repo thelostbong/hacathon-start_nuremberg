@@ -2,11 +2,12 @@
 
 Forecast the number of guests, then derive staffing, prep, stock needs and supplier orders.
 
-**Status:** the synthetic data (Phase 1) and the guest forecast (Phase 2) are built and await team review.
-See the [evaluation](docs/evaluation.md). Phase 3 logic for prep, drinks, staffing, stock status and
-purchase orders exists but is not shown in the dashboard yet. Staffing refuses to run until the team
-fills in [confirmed rules](data/README.md#staffing-rules). The supplier email draft is not built. See [docs/decisions.md](docs/decisions.md),
-[docs/tasks.md](docs/tasks.md) and the [data description](data/README.md).
+**Status:** Phases 1 to 3 are built and await team review: synthetic data, guest forecast and decision
+logic (prep, staffing, stock status, orders and email drafts), all shown in the dashboard.
+Staffing uses **unconfirmed demo values** until the team supplies its rules. Nothing is sent or deployed.
+See the [evaluation](docs/evaluation.md), [Phase 3 test results](docs/phase3_results.md),
+[docs/decisions.md](docs/decisions.md), [docs/tasks.md](docs/tasks.md) and the
+[data description](data/README.md).
 The full plan, phases and team roles are in [restaurant_ai_project_plan.md](restaurant_ai_project_plan.md).
 
 ## Run it
@@ -32,7 +33,19 @@ python -m src.evaluate   # tests on the latest months, rewrites docs/evaluation.
 node checks/all.mjs
 python -m unittest discover -s tests -t .
 node tools/basic-ci.mjs
+python tools/phase_ci.py phase0     # also phase1, phase2, phase3, app
+python -m src.phase3_report         # rewrites docs/phase3_results.md
 ```
+
+## CI
+
+| Workflow | What it checks |
+| --- | --- |
+| Basic CI | Repository hygiene, the review file on pull requests, and all Python tests |
+| Phase CI | One stage per phase, in order (setup, data, forecast, decision logic, app), then a summary that fails unless every stage passed |
+| Pipeline | The starter kit's checks. It deploys only the sample `site/`, and only if GitHub Pages is switched on |
+
+A new test file must be added to a stage in `tools/phase_ci.py`, or the setup stage fails.
 
 ## Layout
 
@@ -41,7 +54,7 @@ node tools/basic-ci.mjs
 | `src/data_generator.py`, `src/features.py` | Synthetic data and features | Member 1 |
 | `src/model.py` | Guest forecast | Member 2 |
 | `src/staffing.py`, `src/master.py`, `src/prep.py`, `src/drinks.py`, `src/inventory.py` | Decision logic | Member 3 |
-| `src/email_draft.py`, `app/` | Email draft and dashboard | Member 4 |
+| `src/email_draft.py`, `src/planner.py`, `src/pending.py`, `src/shifts.py`, `app/` | Email draft, weekly plan, waiting orders, dashboard | Member 4 |
 | `data/raw`, `data/generated`, `data/master` | Weather and holidays, synthetic history, business tables | Members 1 and 3 |
 | `notebooks/`, `models/`, `tests/` | Exploration, saved models, tests | All |
 
