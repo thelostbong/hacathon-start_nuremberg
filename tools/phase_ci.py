@@ -65,6 +65,7 @@ def run_test_modules(modules: list[str], stream: TextIO | None = None) -> None:
     if not result.testsRun:
         problems.append("zero tests ran")
     problems += [f"skipped: {test.id()} ({reason})" for test, reason in result.skipped]
+    problems += [f"expected failure: {test.id()}" for test, _ in result.expectedFailures]
     if not result.wasSuccessful():
         problems.append("tests failed, see the output above")
     if problems:

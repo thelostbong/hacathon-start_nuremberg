@@ -64,8 +64,11 @@ def _plan_day(day: date, offset: int, booked: int, event: bool, assumptions: Ass
 
 def _with_dates(warnings: list[str], today: date) -> list[str]:
     """The ordering code counts days from 0, so 'day 4' is the fifth day. Show the date."""
-    return [re.sub(r"from day (\d+)", lambda m: f"from {today + timedelta(int(m[1])):%a %d %b}", text)
-            for text in warnings]
+    def dated(match: re.Match) -> str:
+        day = today + timedelta(int(match[2]))
+        return f"{match[1]} {day:%a %d %b}"
+
+    return [re.sub(r"\b(from|on) day (\d+)", dated, text) for text in warnings]
 
 
 def _email_drafts(orders: dict[str, list[dict]], suppliers: dict, today: date) -> dict[str, str]:

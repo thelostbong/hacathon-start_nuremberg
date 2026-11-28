@@ -57,6 +57,11 @@ class RunTestsTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "skipped: .*not today"):
             run_fake(test_ok=lambda self: None, test_skip=lambda self: self.skipTest("not today"))
 
+    def test_an_expected_failure_cannot_hide_a_broken_test(self):
+        broken = unittest.expectedFailure(lambda self: self.fail("known"))
+        with self.assertRaisesRegex(AssertionError, "expected failure"):
+            run_fake(test_ok=lambda self: None, test_broken=broken)
+
     def test_a_failing_test_is_a_failure(self):
         with self.assertRaisesRegex(AssertionError, "tests failed"):
             run_fake(test_bad=lambda self: self.fail("no"))

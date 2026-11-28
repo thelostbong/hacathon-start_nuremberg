@@ -1,7 +1,7 @@
 """Run from the project root: streamlit run app/streamlit_app.py"""
 import hashlib
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -26,6 +26,8 @@ BOOKED, EVENT = "Guests booked so far", "Local event"
 
 def bookings_form(today: date) -> None:
     """Keep the submitted week in the session, so later clicks do not lose it."""
+    shown_for = st.session_state.get("form_date")  # the day of the table that was on screen
+    st.session_state["form_date"] = today
     typical = typical_bookings(today)
     table = pd.DataFrame({"Date": [f"{day:%a %d %b}" for day in typical],
                           BOOKED: list(typical.values()), EVENT: False})
@@ -37,7 +39,13 @@ def bookings_form(today: date) -> None:
             column_config={BOOKED: st.column_config.NumberColumn(
                 min_value=0, max_value=MAX_GUESTS_PER_DAY, step=1, required=True)})
         if st.form_submit_button("Plan the week"):
+            if shown_for not in (None, today):
+                st.session_state.pop("week_inputs", None)
+                st.error("The date changed while this page was open. Check the bookings for the dates "
+                         "now shown, then choose Plan the week again.")
+                return
             if edited[BOOKED].isna().any():
+                st.session_state.pop("week_inputs", None)  # an old plan would not match the table
                 st.error("Enter the booked guests for every day (0 if there are none).")
                 return
             days = week_dates(today)
@@ -50,12 +58,15 @@ def bookings_form(today: date) -> None:
 
 def show_overview(plan: dict) -> None:
     st.subheader("7-day overview")
+    ratios = "your confirmed ratios" if plan["assumptions"].ratios_confirmed else "DEMO ratios"
+    st.caption(f"Staff numbers use {ratios}, and a demo lunch, dinner and busiest-hour split "
+               "that no business has confirmed.")
     st.dataframe(pd.DataFrame([{
         "Day": f"{d['date']:%a %d %b}",
         "Expected guests": d["forecast"]["guests"],
         "Range": f"{d['forecast']['low']} to {d['forecast']['high']}",
         "Dough balls": sum(d["expected"]["pizzas"].values()),
-        "Staff lunch / dinner": " / ".join(str(sum(s.values())) for s in d["expected"]["staff"].values()),
+        "Staff lunch / dinner (demo)": " / ".join(str(sum(s.values())) for s in d["expected"]["staff"].values()),
         "Check": "⚠️ see day" if d["warnings"] else "",
     } for d in plan["days"]]), hide_index=True, use_container_width=True)
 
@@ -85,6 +96,7 @@ def show_staff(day: dict, confirmed: bool, lunch_share: float, peak_share: float
 
 def show_prep(day: dict) -> None:
     st.subheader("Prep list")
+    st.caption("Demo menu and recipes; pizzas per guest come from the synthetic history.")
     st.markdown(f"**{prep_summary(day)}**")
     pizzas, ingredients = st.columns(2)
     pizzas.dataframe(pd.DataFrame(
@@ -99,7 +111,8 @@ def show_prep(day: dict) -> None:
 def show_inventory(plan: dict) -> None:
     st.subheader("Inventory status")
     st.caption("Next 7 days with the upper forecast. Stock levels are demo values from "
-               "data/master/inventory.csv, taken as the stock before today's service.")
+               "data/master/inventory.csv, taken as the stock before today's service. Colours also count "
+               "the orders recorded as waiting for delivery.")
     if plan["late"]:
         names = ", ".join(item["ingredient"] for item in plan["late"])
         st.error(f"Shortage before delivery: {names}. A new order cannot arrive in time, "
@@ -131,7 +144,10 @@ def show_supplier(supplier: str, lines: list[dict], draft: str, today: date) -> 
         return
     st.download_button("Download approved draft", draft, file_name=f"order-{supplier}.txt",
                        key=f"download-{supplier}-{version}")
-    st.caption("Send it yourself. Then record it here, so it is not ordered again.")
+    arrivals = sorted({today + timedelta(line["lead_time_days"]) for line in lines})
+    st.caption("Send it yourself. Then record it here, so it is not ordered again. Recording assumes "
+               f"arrival on {', '.join(f'{day:%a %d %b}' for day in arrivals)} (supplier lead time). "
+               "If the supplier confirms another date, change it below.")
     if st.button("I placed this order: record it", key=f"placed-{supplier}-{version}"):
         try:
             add_order(lines, today)
@@ -155,7 +171,13 @@ def show_pending() -> None:
             "quantity": st.column_config.NumberColumn(min_value=0.0, required=True),
             "arrival_date": st.column_config.DateColumn(required=True),
         })
+    shown = st.session_state.get("pending_version")  # the table the edits were made on
+    st.session_state["pending_version"] = version
     if st.button("Save waiting orders"):
+        if shown not in (None, version):
+            st.error("The waiting orders changed since this table was shown, so nothing was saved. "
+                     "Check them and edit again.")
+            return
         try:
             save_pending([
                 {"ingredient": r["ingredient"], "quantity": r["quantity"],

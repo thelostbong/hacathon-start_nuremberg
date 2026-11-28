@@ -1,7 +1,8 @@
 """Phase 3 (Member 3): staff per shift (plan section 3.1).
 
-The ratios come from data/master/rules.csv (confirmed by the business), never from this file.
-Rules used: guests_per_server, pizzas_per_cook_hour, drinks_per_bar_staff.
+The ratios are passed in or come from data/master/rules.csv (confirmed by the business), never
+from this file. The planner passes unconfirmed demo ratios while rules.csv has only its header
+(src/shifts.py). Rules used: guests_per_server, pizzas_per_cook_hour, drinks_per_bar_staff.
 """
 import math
 

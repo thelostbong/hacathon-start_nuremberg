@@ -78,6 +78,12 @@ class PlanWeekTest(unittest.TestCase):
         self.assertNotRegex(text, r"from day \d")
         self.assertIn("needed from Sat 05 Dec", text)  # basil: day 4 after Tue 01 Dec
 
+    def test_delivery_warnings_name_dates_too(self):
+        arriving = [{"ingredient": "basil", "quantity": 5000.0, "arrival_date": TODAY}]
+        text = " ".join(plan(pending=arriving)["warnings"])
+        self.assertNotRegex(text, r"\b(on|from) day \d")
+        self.assertIn("arriving on Tue 01 Dec", text)
+
     def test_missing_booking_day_is_refused(self):
         bookings = {d: 40 for d in week_dates(TODAY)[:-1]}
         with self.assertRaisesRegex(ValueError, "2026-12-07"):

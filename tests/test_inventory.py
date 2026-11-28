@@ -306,6 +306,15 @@ class BadStockTest(unittest.TestCase):
                 purchase_plan([{"B": 1}], self.stock(), suppliers, fake_needs)
 
 
+class OrderRoundingTest(unittest.TestCase):
+    def test_float_noise_does_not_add_to_the_order(self):
+        suppliers = {**SUPPLIERS, "basil": dict(SUPPLIERS["basil"], min_order=0)}
+        stock = {"basil": {"stock": 0, "unit": "g", "shelf_life_days": 9}}
+        plan = purchase_plan([{}, {"n": 1}, {"n": 1}, {"n": 1}], stock, suppliers,
+                             lambda prep: {"basil": (0.1, "g")} if prep else {})
+        self.assertEqual(plan["orders"]["S2"][0]["quantity"], 0.3)
+
+
 class RealTablesTest(unittest.TestCase):
     """Runs the real (synthetic) master tables through the whole chain."""
 

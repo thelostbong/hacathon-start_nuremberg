@@ -111,7 +111,7 @@ def _order_for_gaps(name: str, gaps: list[float], row: dict,
                         f"is beyond shelf life ({shelf} days) of a delivery now; order again later")
     if orderable:
         total = sum(gap for _, gap in orderable)
-        wanted = math.ceil(total * 1000) / 1000
+        wanted = math.ceil(round(total * 1000, 6)) / 1000  # round() hides float noise
         minimum = supplier["min_order"]
         if wanted < minimum and lead + shelf <= len(gaps):
             warnings.append(f"{name}: minimum order {minimum:g} {unit}, but only {total:g} {unit} of it "
