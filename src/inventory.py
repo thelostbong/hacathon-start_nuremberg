@@ -13,8 +13,6 @@ be older than that, so usable stock may be overestimated.
 """
 import math
 
-import pandas as pd
-
 from src.data_loader import load_master
 from src.prep import ingredient_needs
 
@@ -22,22 +20,14 @@ STOCK_AGE_NOTE = ("Stock arrival dates are unknown. All current stock was counte
                   "of it may be older than counted and expire sooner.")
 
 
-def _load_unique(name: str) -> pd.DataFrame:
-    table = load_master(name)
-    repeated = sorted(set(table.loc[table["ingredient"].duplicated(), "ingredient"]))
-    if repeated:  # a dict would silently keep only the last row
-        raise ValueError(f"{name}.csv lists {', '.join(repeated)} more than once")
-    return table
-
-
 def load_inventory() -> dict[str, dict]:
-    table = _load_unique("inventory")
+    table = load_master("inventory")
     return {r.ingredient: {"stock": float(r.current_stock), "unit": r.unit,
                            "shelf_life_days": int(r.shelf_life_days)} for r in table.itertuples()}
 
 
 def load_suppliers() -> dict[str, dict]:
-    table = _load_unique("suppliers")
+    table = load_master("suppliers")
     return {r.ingredient: {"supplier": r.supplier, "lead_time_days": int(r.lead_time_days),
                            "min_order": float(r.min_order), "email": r.email} for r in table.itertuples()}
 

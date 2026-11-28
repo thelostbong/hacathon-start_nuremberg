@@ -46,6 +46,12 @@ and the pizzas of its busiest hour. Nothing splits the daily forecast into shift
 `master/inventory.csv` does not say when stock arrived. The ordering code counts its shelf life from
 today, so older stock may expire sooner than planned.
 
+## Editing the business tables
+
+Every table in `master/` is checked when it is loaded (`src/table_checks.py`). Blank cells, text or
+negative numbers, part days, rows listed twice, two units for one ingredient, or menu shares that do
+not add up to 1 per category stop the program with a message naming the row. Use a decimal point.
+
 ## Units and conventions
 
 - `local_event` is empty on days without an event. Flags are 0 or 1.

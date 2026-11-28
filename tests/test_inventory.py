@@ -1,13 +1,8 @@
 """Stock and ordering. The tables below are SYNTHETIC test fixtures."""
 import unittest
-from unittest import mock
 
-import pandas as pd
-
-from src import inventory as inventory_module
-from src.data_loader import load_master
 from src.drinks import drink_list
-from src.inventory import load_inventory, load_suppliers, purchase_orders, purchase_plan, stock_status
+from src.inventory import purchase_orders, purchase_plan, stock_status
 from src.prep import prep_list
 
 INVENTORY = {
@@ -216,14 +211,6 @@ class BadStockTest(unittest.TestCase):
             suppliers = {**SUPPLIERS, "dough": dict(SUPPLIERS["dough"], **{field: value})}
             with self.assertRaisesRegex(ValueError, f"dough.*{field}"):
                 purchase_plan([{"B": 1}], self.stock(), suppliers, fake_needs)
-
-    def test_an_ingredient_listed_twice_is_refused(self):
-        for load, table in ((load_inventory, "inventory"), (load_suppliers, "suppliers")):
-            rows = load_master(table)
-            doubled = pd.concat([rows, rows.head(1)])
-            with mock.patch.object(inventory_module, "load_master", return_value=doubled):
-                with self.assertRaisesRegex(ValueError, "more than once"):
-                    load()
 
 
 class RealTablesTest(unittest.TestCase):
