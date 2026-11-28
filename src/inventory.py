@@ -13,6 +13,8 @@ be older than that, so usable stock may be overestimated.
 """
 import math
 
+import pandas as pd
+
 from src.data_loader import load_master
 from src.prep import ingredient_needs
 
@@ -20,22 +22,35 @@ STOCK_AGE_NOTE = ("Stock arrival dates are unknown. All current stock was counte
                   "of it may be older than counted and expire sooner.")
 
 
+def _load_unique(name: str) -> pd.DataFrame:
+    table = load_master(name)
+    repeated = sorted(set(table.loc[table["ingredient"].duplicated(), "ingredient"]))
+    if repeated:  # a dict would silently keep only the last row
+        raise ValueError(f"{name}.csv lists {', '.join(repeated)} more than once")
+    return table
+
+
 def load_inventory() -> dict[str, dict]:
-    table = load_master("inventory")
+    table = _load_unique("inventory")
     return {r.ingredient: {"stock": float(r.current_stock), "unit": r.unit,
                            "shelf_life_days": int(r.shelf_life_days)} for r in table.itertuples()}
 
 
 def load_suppliers() -> dict[str, dict]:
-    table = load_master("suppliers")
+    table = _load_unique("suppliers")
     return {r.ingredient: {"supplier": r.supplier, "lead_time_days": int(r.lead_time_days),
                            "min_order": float(r.min_order), "email": r.email} for r in table.itertuples()}
 
 
-def _check_stock(name: str, stock: float) -> None:
-    """A blank cell loads as nan, which would silently hide every shortage."""
-    if not (math.isfinite(stock) and stock >= 0):
-        raise ValueError(f"{name}: current_stock must be a number of 0 or more, got {stock}")
+def _check_number(name: str, field: str, value: float) -> None:
+    """A blank cell loads as nan, which would silently hide a shortage or a supplier minimum."""
+    if not (math.isfinite(value) and value >= 0):
+        raise ValueError(f"{name}: {field} must be a number of 0 or more, got {value}")
+
+
+def _check_stock_row(name: str, row: dict) -> None:
+    _check_number(name, "current_stock", row["stock"])
+    _check_number(name, "shelf_life_days", row["shelf_life_days"])
 
 
 def stock_gaps(stock: float, shelf_life_days: int, amounts: list[float]) -> tuple[list[float], float]:
@@ -66,8 +81,8 @@ def purchase_plan(prep_by_day: list[dict[str, int]], inventory: dict | None = No
         if name not in inventory:
             warnings.append(f"{name}: not in inventory.csv, cannot plan")
             continue
+        _check_stock_row(name, inventory[name])
         stock = inventory[name]["stock"]
-        _check_stock(name, stock)
         shelf = inventory[name]["shelf_life_days"]
         expires_in_horizon = stock > 0 and shelf < len(daily)
         if expires_in_horizon:
@@ -82,6 +97,8 @@ def purchase_plan(prep_by_day: list[dict[str, int]], inventory: dict | None = No
             warnings.append(f"{name}: recipe unit {sorted(recipe_units)} differs from stock unit {unit}")
             continue
         lead = suppliers[name]["lead_time_days"]
+        _check_number(name, "lead_time_days", lead)
+        _check_number(name, "min_order", suppliers[name]["min_order"])
         amounts = [day[name][0] if name in day else 0.0 for day in daily]
         gaps, unused = stock_gaps(stock, shelf, amounts)
         if expires_in_horizon and unused > 1e-9:
@@ -129,13 +146,17 @@ def stock_status(prep_by_day: list[dict[str, int]], inventory: dict | None = Non
                  needs=ingredient_needs) -> dict[str, str]:
     """green: usable stock covers all days, yellow: covers day 0, red: cannot cover day 0.
 
-    Stock expires as in stock_gaps(). Bad stock values or differing units raise ValueError.
+    Stock expires as in stock_gaps(). Bad stock values, differing units or a needed ingredient
+    without a stock row raise ValueError.
     """
     inventory = load_inventory() if inventory is None else inventory
     daily = [needs(p) for p in prep_by_day]
+    unknown = sorted({name for day in daily for name in day} - set(inventory))
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)}: needed but not in inventory.csv")
     status = {}
     for name, info in inventory.items():
-        _check_stock(name, info["stock"])
+        _check_stock_row(name, info)
         recipe_units = {day[name][1] for day in daily if name in day}
         if recipe_units - {info["unit"]}:
             raise ValueError(f"{name}: recipe unit {sorted(recipe_units)} differs from stock unit {info['unit']}")

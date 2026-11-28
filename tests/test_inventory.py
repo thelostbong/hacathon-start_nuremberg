@@ -1,8 +1,13 @@
 """Stock and ordering. The tables below are SYNTHETIC test fixtures."""
 import unittest
+from unittest import mock
 
+import pandas as pd
+
+from src import inventory as inventory_module
+from src.data_loader import load_master
 from src.drinks import drink_list
-from src.inventory import purchase_orders, purchase_plan, stock_status
+from src.inventory import load_inventory, load_suppliers, purchase_orders, purchase_plan, stock_status
 from src.prep import prep_list
 
 INVENTORY = {
@@ -99,7 +104,9 @@ class ExistingStockExpiryTest(unittest.TestCase):
         return purchase_plan(days, inventory, suppliers, fake_needs)
 
     def status(self, days, stock, shelf):
-        inventory = {"basil": {"stock": stock, "unit": "g", "shelf_life_days": shelf}}
+        # fake_needs also asks for dough; plenty of it, so only basil's status is under test
+        inventory = {"basil": {"stock": stock, "unit": "g", "shelf_life_days": shelf},
+                     "dough": {"stock": 10**9, "unit": "g", "shelf_life_days": 999}}
         return stock_status(days, inventory, fake_needs)["basil"]
 
     def test_expired_stock_leaves_a_gap_that_is_ordered_or_warned(self):
@@ -190,6 +197,33 @@ class BadStockTest(unittest.TestCase):
                 stock_status([{"B": 1}], self.stock(stock=value), fake_needs)
             with self.assertRaisesRegex(ValueError, "dough.*current_stock"):
                 purchase_plan([{"B": 1}], self.stock(stock=value), SUPPLIERS, fake_needs)
+
+
+    def test_status_refuses_a_needed_ingredient_without_a_stock_row(self):
+        with self.assertRaisesRegex(ValueError, "basil.*not in inventory"):
+            stock_status([{"A": 1}], self.stock(), fake_needs)
+
+    def test_bad_shelf_life_is_refused(self):
+        for value in (float("nan"), -1):
+            with self.assertRaisesRegex(ValueError, "dough.*shelf_life_days"):
+                stock_status([{"B": 1}], self.stock(shelf_life_days=value), fake_needs)
+            with self.assertRaisesRegex(ValueError, "dough.*shelf_life_days"):
+                purchase_plan([{"B": 1}], self.stock(shelf_life_days=value), SUPPLIERS, fake_needs)
+
+    def test_bad_supplier_numbers_are_refused(self):
+        for field, value in (("min_order", float("nan")), ("min_order", -5.0), ("lead_time_days", -2),
+                             ("lead_time_days", float("nan"))):
+            suppliers = {**SUPPLIERS, "dough": dict(SUPPLIERS["dough"], **{field: value})}
+            with self.assertRaisesRegex(ValueError, f"dough.*{field}"):
+                purchase_plan([{"B": 1}], self.stock(), suppliers, fake_needs)
+
+    def test_an_ingredient_listed_twice_is_refused(self):
+        for load, table in ((load_inventory, "inventory"), (load_suppliers, "suppliers")):
+            rows = load_master(table)
+            doubled = pd.concat([rows, rows.head(1)])
+            with mock.patch.object(inventory_module, "load_master", return_value=doubled):
+                with self.assertRaisesRegex(ValueError, "more than once"):
+                    load()
 
 
 class RealTablesTest(unittest.TestCase):

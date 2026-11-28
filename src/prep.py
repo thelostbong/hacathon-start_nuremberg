@@ -40,6 +40,11 @@ def ingredient_needs(prep: dict[str, int]) -> dict[str, tuple[float, str]]:
     unknown = sorted(set(prep) - set(recipes["item"]))
     if unknown:
         raise ValueError(f"No recipe for: {', '.join(unknown)}")
+    # A blank quantity loads as nan, and sum() would silently leave the ingredient out.
+    bad = recipes[~(recipes["quantity"] >= 0) | (recipes["quantity"] == math.inf)]
+    if not bad.empty:
+        rows = ", ".join(f"{item} / {ingredient}" for item, ingredient in zip(bad["item"], bad["ingredient"]))
+        raise ValueError(f"recipes.csv needs a quantity of 0 or more for: {rows}")
     needed = recipes.assign(total=recipes["quantity"] * recipes["item"].map(prep).fillna(0))
     totals = needed.groupby(["ingredient", "unit"])["total"].sum()
     return {name: (float(total), unit) for (name, unit), total in totals.items() if total > 0}

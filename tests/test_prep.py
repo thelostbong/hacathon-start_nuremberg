@@ -1,5 +1,6 @@
 """Phase 3 start: the prep list, tried with dummy forecast numbers."""
 import unittest
+from unittest import mock
 
 import pandas as pd
 
@@ -38,6 +39,14 @@ class IngredientNeedsTest(unittest.TestCase):
         self.assertEqual(needs["mozzarella"], (10 * 80, "g"))
         self.assertEqual(needs["garlic"], (2 * 5, "g"))
         self.assertNotIn("salami", needs)
+
+    def test_blank_or_negative_recipe_quantity_is_rejected_not_dropped(self):
+        for value in (float("nan"), -1.0):
+            recipes = load_master("recipes")
+            recipes.loc[(recipes["item"] == "Margherita") & (recipes["ingredient"] == "mozzarella"), "quantity"] = value
+            with mock.patch.object(prep, "load_master", return_value=recipes):
+                with self.assertRaisesRegex(ValueError, "Margherita.*mozzarella"):
+                    prep.ingredient_needs({"Margherita": 10})
 
     def test_unknown_item_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Hawaii"):
