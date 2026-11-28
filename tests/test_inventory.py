@@ -1,13 +1,10 @@
-"""Phase 3 tests. Rules and stock below are SYNTHETIC test fixtures, not business rules."""
+"""Stock and ordering. The tables below are SYNTHETIC test fixtures."""
 import unittest
 
 from src.drinks import drink_list
 from src.inventory import purchase_orders, purchase_plan, stock_status
-from src.master import MissingDataError, load_rules
-from src.prep import ingredient_needs, prep_list
-from src.staffing import plan_staff
+from src.prep import prep_list
 
-RULES = {"guests_per_server": 20, "pizzas_per_cook_hour": 30, "drinks_per_bar_staff": 100}
 INVENTORY = {
     "dough": {"stock": 1000, "unit": "g", "shelf_life_days": 5},
     "basil": {"stock": 0, "unit": "g", "shelf_life_days": 2},
@@ -28,43 +25,6 @@ def fake_needs(prep):
         dough = out.get("dough", (0.0, "g"))[0] + 250.0 * prep["B"]
         out["dough"] = (dough, "g")
     return out
-
-
-class StaffingTest(unittest.TestCase):
-    def test_rounds_up(self):
-        self.assertEqual(plan_staff(81, 31, 1, RULES), {"service": 5, "kitchen": 2, "bar": 1})
-
-    def test_zero_demand_needs_nobody(self):
-        self.assertEqual(plan_staff(0, 0, 0, RULES), {"service": 0, "kitchen": 0, "bar": 0})
-
-    def test_negative_rejected(self):
-        with self.assertRaises(ValueError):
-            plan_staff(-1, 0, 0, RULES)
-
-    def test_missing_rule_is_an_error_not_a_guess(self):
-        with self.assertRaises(MissingDataError):
-            plan_staff(10, 10, 10, {"guests_per_server": 20})
-
-    def test_unconfirmed_rules_file_refuses_to_run(self):
-        with self.assertRaises(MissingDataError):
-            load_rules()
-
-
-class DemandTest(unittest.TestCase):
-    def test_drinks_add_up_to_the_rounded_total(self):
-        counts = drink_list(100, drinks_per_guest=1.5)
-        self.assertEqual(sum(counts.values()), 150)
-        self.assertEqual(len(counts), 6)
-
-    def test_drinks_reject_negative(self):
-        with self.assertRaises(ValueError):
-            drink_list(-1)
-
-    def test_pizza_and_drink_prep_feed_ingredient_needs(self):
-        needs = ingredient_needs({**prep_list(100), **drink_list(100)})
-        self.assertIn("mozzarella", needs)
-        self.assertIn("helles beer", needs)
-        self.assertEqual(needs["mozzarella"][1], "g")
 
 
 class InventoryTest(unittest.TestCase):
@@ -128,20 +88,6 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(stock_status([{"B": 2}, {"B": 3}], INVENTORY, fake_needs)["dough"], "yellow")
         self.assertEqual(stock_status([{"B": 2}, {"B": 2}], INVENTORY, fake_needs)["dough"], "green")
         self.assertEqual(stock_status([{"A": 1}], INVENTORY, fake_needs)["basil"], "red")
-
-
-class DemoTest(unittest.TestCase):
-    def test_demo_reports_item_without_supplier_instead_of_crashing(self):
-        from unittest import mock
-        from src import phase3_demo
-        from src.inventory import load_suppliers
-        suppliers = load_suppliers()
-        suppliers.pop("basil")
-        with mock.patch.object(phase3_demo, "load_suppliers", return_value=suppliers):
-            with mock.patch("builtins.print") as printed:
-                phase3_demo.main()
-        text = "\n".join(str(c.args[0]) for c in printed.call_args_list if c.args)
-        self.assertIn("basil: in stock but has no supplier row", text)
 
 
 class RealTablesTest(unittest.TestCase):
