@@ -1,8 +1,8 @@
-streamlit
+streamlit==1.37.1
 pandas==2.2.2
-scikit-learn
+scikit-learn==1.5.1
 lightgbm==4.7.0
 numpy==1.26.4
 holidays==0.109
-python-dateutil
-matplotlib
+python-dateutil==2.9.0.post0
+matplotlib==3.9.2

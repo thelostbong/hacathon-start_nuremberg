@@ -27,6 +27,43 @@ The seed is fixed in `src/config.py`, so the same inputs and package versions gi
 
 Public holidays come from the `holidays` Python package while the data is generated.
 
+## Staffing rules
+
+Two files:
+
+- `master/rules.csv` is for **confirmed** ratios. It holds only its header. Only the team fills it in.
+- `demo/staffing_demo.csv` holds **demo values that no business has confirmed**, approved by the project
+  owner on 2026-11-28: 1 server per 20 guests per shift, 1 cook per 30 pizzas and 1 bar person per 60
+  drinks in the busiest hour, 35% of the day at lunch (65% at dinner), 40% of a shift in its busiest hour.
+
+While `rules.csv` has only its header, the planner uses the demo ratios and says so. Once it has any
+row, all three ratios below must be there and confirmed, or planning stops with a message. There is no
+silent fallback. The lunch and busiest-hour shares always come from the demo file.
+
+| `rule` | Meaning |
+| --- | --- |
+| `guests_per_server` | Guests one server looks after in one shift |
+| `pizzas_per_cook_hour` | Pizzas one cook makes in an hour |
+| `drinks_per_bar_staff` | Drinks one bar person serves in the busiest hour |
+
+## Waiting orders
+
+`local/pending_orders.csv` is written by the app when you record a placed order. It stays on your
+computer (not in git) and stops the same shortfall from being ordered again. A delivery is counted from
+its arrival date. When it arrives, add it to `master/inventory.csv` **and delete its row**, or it is
+counted twice. A row whose date has passed is not counted and shows a warning.
+
+## Stock age
+
+`master/inventory.csv` does not say when stock arrived. The ordering code counts its shelf life from
+today, so older stock may expire sooner than planned.
+
+## Editing the business tables
+
+Every table in `master/` is checked when it is loaded (`src/table_checks.py`). Blank cells, text or
+negative numbers, part days, rows listed twice, two units for one ingredient, or menu shares that do
+not add up to 1 per category stop the program with a message naming the row. Use a decimal point.
+
 ## Units and conventions
 
 - `local_event` is empty on days without an event. Flags are 0 or 1.

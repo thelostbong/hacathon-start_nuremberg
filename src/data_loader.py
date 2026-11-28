@@ -2,6 +2,7 @@
 import pandas as pd
 
 from src.config import GENERATED_DIR, MASTER_DIR
+from src.table_checks import check_table
 
 MASTER_TABLES = ("menu", "recipes", "inventory", "suppliers")
 
@@ -19,4 +20,4 @@ def load_booking_curve() -> pd.DataFrame:
 def load_master(name: str) -> pd.DataFrame:
     if name not in MASTER_TABLES:
         raise ValueError(f"Unknown table {name!r}. Choose one of {MASTER_TABLES}.")
-    return pd.read_csv(MASTER_DIR / f"{name}.csv")
+    return check_table(name, pd.read_csv(MASTER_DIR / f"{name}.csv"))

@@ -1,0 +1,152 @@
+name: Phase CI
+
+# One stage per project phase, in phase order. Each runs the same command you can run locally:
+#   python tools/phase_ci.py <stage>
+# Nothing is deployed. Apart from the checkout and tool setup, only package installs use the network.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# No permissions by default. Each job asks for exactly what it needs.
+permissions: {}
+
+jobs:
+  phase0:
+    name: "Phase 0: project setup"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so checks/all.mjs can compare the cases with the version before.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: Run the stage
+        env:
+          BASELINE_REF: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: python tools/phase_ci.py phase0
+
+  phase1:
+    name: "Phase 1: data"
+    needs: phase0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: Run the stage
+        run: python tools/phase_ci.py phase1
+
+  phase2:
+    name: "Phase 2: forecast"
+    needs: phase1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: Run the stage
+        run: python tools/phase_ci.py phase2
+
+  phase3:
+    name: "Phase 3: decision logic"
+    needs: phase2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: Run the stage
+        run: python tools/phase_ci.py phase3
+
+  app:
+    name: "Phase 4: app"
+    needs: phase3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: Run the stage
+        run: python tools/phase_ci.py app
+
+  summary:
+    name: Phase summary
+    needs: [phase0, phase1, phase2, phase3, app]
+    # always(): a skipped summary could pass for a green one.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Report every stage and fail unless all succeeded
+        env:
+          PHASE0: ${{ needs.phase0.result }}
+          PHASE1: ${{ needs.phase1.result }}
+          PHASE2: ${{ needs.phase2.result }}
+          PHASE3: ${{ needs.phase3.result }}
+          APP: ${{ needs.app.result }}
+        run: |
+          failed=0
+          {
+            echo "## Phase CI"
+            echo ""
+            echo "| Stage | Result |"
+            echo "| --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for row in \
+            "Phase 0: project setup=$PHASE0" \
+            "Phase 1: data=$PHASE1" \
+            "Phase 2: forecast=$PHASE2" \
+            "Phase 3: decision logic=$PHASE3" \
+            "Phase 4: app=$APP"
+          do
+            echo "| ${row%=*} | ${row##*=} |" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "${row##*=}" != "success" ]; then failed=1; fi
+          done
+          exit "$failed"
