@@ -52,7 +52,7 @@ def _parse_row(line: int, row: dict) -> tuple[str, float]:
     name = (row["rule"] or "").strip()
     if not name:
         raise MissingDataError(f"row {line} has no rule name")
-    if any(cell.strip() for cell in row.get(None, [])):
+    if None in row:  # even an empty extra cell can mean the columns shifted
         raise MissingDataError(f"rule '{name}' has more cells than the header. Check for an extra comma.")
     if not (row["confirmed_by"] or "").strip():
         raise MissingDataError(f"rule '{name}' has no confirmed_by")

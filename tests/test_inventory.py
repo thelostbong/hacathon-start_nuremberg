@@ -174,6 +174,24 @@ class StockAgeNoteTest(unittest.TestCase):
         self.assertFalse(any("may be older than counted" in w for w in plan["warnings"]))
 
 
+class BadStockTest(unittest.TestCase):
+    """Bad stock data must never look like enough stock."""
+
+    def stock(self, **changes):
+        return {"dough": dict(INVENTORY["dough"], **changes)}
+
+    def test_status_refuses_a_unit_that_differs_from_the_recipe(self):
+        with self.assertRaisesRegex(ValueError, "dough.*unit"):
+            stock_status([{"B": 1}], self.stock(unit="kg"), fake_needs)
+
+    def test_blank_or_negative_stock_is_refused(self):
+        for value in (float("nan"), float("inf"), -1.0):
+            with self.assertRaisesRegex(ValueError, "dough.*current_stock"):
+                stock_status([{"B": 1}], self.stock(stock=value), fake_needs)
+            with self.assertRaisesRegex(ValueError, "dough.*current_stock"):
+                purchase_plan([{"B": 1}], self.stock(stock=value), SUPPLIERS, fake_needs)
+
+
 class RealTablesTest(unittest.TestCase):
     """Runs the real (synthetic) master tables through the whole chain."""
 

@@ -16,10 +16,14 @@ def plan_staff(guests: int, pizzas_per_peak_hour: int, drinks: int,
     rules = load_rules() if rules is None else rules
     require(rules, "guests_per_server", "pizzas_per_cook_hour", "drinks_per_bar_staff")
     return {
-        "service": math.ceil(guests / rules["guests_per_server"]),
-        "kitchen": math.ceil(pizzas_per_peak_hour / rules["pizzas_per_cook_hour"]),
-        "bar": math.ceil(drinks / rules["drinks_per_bar_staff"]),
+        "service": _people(guests, rules["guests_per_server"]),
+        "kitchen": _people(pizzas_per_peak_hour, rules["pizzas_per_cook_hour"]),
+        "bar": _people(drinks, rules["drinks_per_bar_staff"]),
     }
+
+
+def _people(demand: float, per_person: float) -> int:
+    return math.ceil(round(demand / per_person, 6))  # round() hides float noise
 
 
 def describe(shift: str, staff: dict[str, int]) -> str:

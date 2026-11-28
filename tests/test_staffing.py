@@ -88,6 +88,9 @@ class LoadRulesTest(unittest.TestCase):
         self.assert_refused(HEADER + "guests_per_server,2,5,guests,SYNTHETIC TEST\n",
                             "guests_per_server.*more cells")
 
+    def test_decimal_comma_with_blank_confirmer_is_not_read_as_confirmed(self):
+        self.assert_refused(HEADER + "guests_per_server,2,5,guests,\n", "guests_per_server.*more cells")
+
     def test_excel_utf8_export_with_bom_blank_rows_and_spaces_loads(self):
         text = HEADER + CONFIRMED.replace("guests_per_server,20", " guests_per_server , 20 ") + ",,,\n\n"
         self.assertEqual(self.load(text, "utf-8-sig"), RULES)
@@ -98,6 +101,12 @@ class LoadRulesTest(unittest.TestCase):
     def test_non_utf8_file_is_refused(self):
         text = HEADER + "guests_per_server,20,guests,SYNTHETIC TÜST\n"
         self.assert_refused(text, "CSV UTF-8", "cp1252")
+
+
+class RoundingTest(unittest.TestCase):
+    def test_float_noise_does_not_add_a_person(self):
+        rules = {"guests_per_server": 5.6, "pizzas_per_cook_hour": 0.7, "drinks_per_bar_staff": 1}
+        self.assertEqual(plan_staff(84, 21, 0, rules), {"service": 15, "kitchen": 30, "bar": 0})
 
 
 if __name__ == "__main__":
