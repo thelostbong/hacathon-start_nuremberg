@@ -22,6 +22,7 @@ WEATHER_SOURCES = {
     "typical": "typical weather for this month, because no forecast is available",
 }
 BOOKED, EVENT = "Guests booked so far", "Local event"
+APPROVED = "approved_orders"  # session: {supplier: {"draft", "lines", "today"}}
 
 
 def bookings_form(today: date) -> None:
@@ -138,29 +139,61 @@ def show_supplier(supplier: str, lines: list[dict], draft: str, today: date) -> 
           "Raised to supplier minimum": "yes" if line["minimum_applied"] else ""} for line in lines]),
         hide_index=True, use_container_width=True)
     st.code(draft, language=None)
-    # The key follows the draft, so a changed order has to be approved again.
-    version = hashlib.sha256(draft.encode()).hexdigest()[:12]
-    if not st.checkbox("I checked this order and approve the draft", key=f"approve-{supplier}-{version}"):
+    # A click approves what was on screen, even if this rerun has just recalculated the plan.
+    current = {"draft": draft, "lines": lines, "today": today}
+    shown = st.session_state.get(f"shown-{supplier}", current)
+    st.session_state[f"shown-{supplier}"] = current
+    if supplier in st.session_state.get(APPROVED, {}):
+        st.caption("You approved a draft for this supplier. Record or withdraw it under "
+                   "Approved orders below.")
+    elif st.button(f"I checked this order. Approve the draft for {supplier}", key=f"approve-{supplier}"):
+        st.session_state.setdefault(APPROVED, {})[supplier] = shown
+        st.rerun()
+
+
+def show_approved(plan: dict | None) -> None:
+    """Approved drafts stay exactly as approved, whatever the plan does afterwards."""
+    approved = st.session_state.get(APPROVED, {})
+    if not approved:
         return
-    st.download_button("Download approved draft", draft, file_name=f"order-{supplier}.txt",
-                       key=f"download-{supplier}-{version}")
-    arrivals = sorted({today + timedelta(line["lead_time_days"]) for line in lines})
+    st.subheader("Approved orders, not yet recorded")
+    st.caption("Kept exactly as you approved them until you record or withdraw them. "
+               "They are lost if you reload the page.")
+    for supplier, order in list(approved.items()):
+        st.markdown(f"**{supplier}**")
+        if plan is not None and plan["emails"].get(supplier) != order["draft"]:
+            st.warning(f"The plan for {supplier} now differs from this approved draft. Record this one "
+                       "only if it is what you sent. Otherwise withdraw the approval.")
+        show_approved_order(supplier, order)
+
+
+def show_approved_order(supplier: str, order: dict) -> None:
+    st.code(order["draft"], language=None)
+    st.download_button("Download approved draft", order["draft"], file_name=f"order-{supplier}.txt",
+                       key=f"download-{supplier}")
+    arrivals = sorted({order["today"] + timedelta(line["lead_time_days"]) for line in order["lines"]})
     st.caption("Send it yourself. Then record it here, so it is not ordered again. Recording assumes "
                f"arrival on {', '.join(f'{day:%a %d %b}' for day in arrivals)} (supplier lead time). "
                "If the supplier confirms another date, change it below.")
-    if st.button("I placed this order: record it", key=f"placed-{supplier}-{version}"):
+    if st.button("I placed this order: record it", key=f"placed-{supplier}"):
         try:
-            add_order(lines, today)
+            add_order(order["lines"], order["today"])
         except (OSError, ValueError) as error:
             st.error(f"The order was not recorded: {error}")
         else:
+            del st.session_state[APPROVED][supplier]  # at once, so it cannot be recorded twice
             st.rerun()
+    if st.button("Withdraw approval", key=f"withdraw-{supplier}"):
+        del st.session_state[APPROVED][supplier]
+        st.rerun()
 
 
 def show_pending() -> None:
     st.subheader("Orders waiting for delivery")
     st.caption("Saved on this computer. When a delivery arrives, add it to data/master/inventory.csv "
                "and delete its row here. If it is late, change the date.")
+    st.caption("Type quantities in the ingredient's stock unit (g, ml or pcs, as in inventory.csv): "
+               "25 kg of flour is 25000.")
     rows = load_pending()
     table = pd.DataFrame(rows, columns=["ingredient", "quantity", "arrival_date"])
     version = hashlib.sha256(table.to_csv().encode()).hexdigest()[:12]
@@ -168,7 +201,7 @@ def show_pending() -> None:
         table, num_rows="dynamic", hide_index=True, key=f"pending-{version}", use_container_width=True,
         column_config={
             "ingredient": st.column_config.SelectboxColumn(options=sorted(load_inventory()), required=True),
-            "quantity": st.column_config.NumberColumn(min_value=0.0, required=True),
+            "quantity": st.column_config.NumberColumn("quantity (g, ml or pcs)", min_value=0.0, required=True),
             "arrival_date": st.column_config.DateColumn(required=True),
         })
     shown = st.session_state.get("pending_version")  # the table the edits were made on
@@ -196,6 +229,7 @@ def main() -> None:
     try:
         bookings_form(today)
         week = st.session_state.get("week_inputs")
+        plan = None
         if week and week["today"] == today:
             plan = plan_week(today, week["bookings"], week["events"], load_pending())
             show_overview(plan)
@@ -209,6 +243,7 @@ def main() -> None:
             show_orders(plan)
         else:
             st.info("Check the booked guests above, then choose Plan the week.")
+        show_approved(plan)
         show_pending()
     except (OSError, ValueError, MissingDataError) as error:
         st.error(str(error))
