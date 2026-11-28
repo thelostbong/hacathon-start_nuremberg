@@ -4,6 +4,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -22,6 +23,13 @@ WEATHER_SOURCES = {
     "typical": "typical weather for this month, because no forecast is available",
 }
 BOOKED, EVENT = "Guests booked so far", "Local event"
+STYLE = """<style>
+[data-testid="stMetric"] { background: #fff; border: 1px solid #e1ddd3; border-radius: 10px; padding: 12px 16px; }
+[data-testid="stMetricValue"], [data-testid="stDataFrame"] { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
+button:focus-visible, [role="tab"]:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+.block-container { padding-top: 2rem; max-width: 1280px; }
+</style>"""
 APPROVED = "approved_orders"  # session: {supplier: {"draft", "lines", "today"}}
 
 
@@ -32,7 +40,8 @@ def bookings_form(today: date) -> None:
     typical = typical_bookings(today)
     table = pd.DataFrame({"Date": [f"{day:%a %d %b}" for day in typical],
                           BOOKED: list(typical.values()), EVENT: False})
-    with st.form("week"):
+    with st.sidebar, st.form("week"):
+        st.markdown("**Bookings for the next 7 days**")
         st.caption("The booked guests are prefilled with typical numbers from the synthetic history. "
                    "Replace them with your bookings.")
         edited = st.data_editor(
@@ -55,6 +64,33 @@ def bookings_form(today: date) -> None:
                 "bookings": {day: int(n) for day, n in zip(days, edited[BOOKED])},
                 "events": {day for day, ticked in zip(days, edited[EVENT]) if ticked},
             }
+
+
+def show_kpis(plan: dict) -> None:
+    days = plan["days"]
+    busiest = max(days, key=lambda d: d["forecast"]["guests"])
+    lines = sum(len(group) for group in plan["orders"].values())
+    today = days[0]["forecast"]
+    cols = st.columns(4)
+    cols[0].metric("Guests, next 7 days", sum(d["forecast"]["guests"] for d in days),
+                   help=f"Busiest: {busiest['date']:%a %d %b} with {busiest['forecast']['guests']}")
+    cols[1].metric("Expected today", today["guests"], help=f"Likely range {today['low']} to {today['high']}")
+    cols[2].metric("Short before delivery", len(plan["late"]), help="Ingredients no new order can reach in time")
+    cols[3].metric("Order lines", lines, help=f"To {len(plan['orders'])} suppliers")
+
+
+def week_chart(plan: dict) -> None:
+    data = pd.DataFrame([{"Day": f"{d['date']:%a %d}", "Order": i, "Expected": d["forecast"]["guests"],
+                          "Low": d["forecast"]["low"], "High": d["forecast"]["high"]}
+                         for i, d in enumerate(plan["days"])])
+    x = alt.X("Day:N", sort=alt.SortField("Order"), title=None)
+    band = alt.Chart(data).mark_bar(color="#fbd5b5", size=34).encode(
+        x=x, y=alt.Y("Low:Q", title="Guests"), y2="High:Q")
+    bars = alt.Chart(data).mark_bar(color="#c2410c", size=14).encode(
+        x=x, y="Expected:Q", tooltip=["Day", "Expected", "Low", "High"])
+    labels = bars.mark_text(dy=-8, color="#1d2228").encode(text="Expected:Q")
+    st.altair_chart((band + bars + labels).properties(height=260), use_container_width=True)
+    st.caption("Bar: expected guests. Shaded: likely range, which was too narrow in testing.")
 
 
 def show_overview(plan: dict) -> None:
@@ -223,8 +259,11 @@ def show_pending() -> None:
 
 
 def main() -> None:
-    st.title("Demand and inventory planner")
-    st.caption("The forecast is trained on synthetic restaurant data, not real sales.")
+    st.set_page_config(page_title="Pizzeria Demand Planner", page_icon="🍕", layout="wide")
+    st.markdown(STYLE, unsafe_allow_html=True)
+    st.title("Pizzeria Demand Planner")
+    st.caption("Nuremberg. The forecast is trained on synthetic restaurant data, not real sales. "
+               "Staffing uses demo values. Nothing is ever sent.")
     today = date.today()
     try:
         bookings_form(today)
@@ -232,21 +271,34 @@ def main() -> None:
         plan = None
         if week and week["today"] == today:
             plan = plan_week(today, week["bookings"], week["events"], load_pending())
-            show_overview(plan)
-            labels = {f"{d['date']:%A %d %B}": d for d in plan["days"]}
-            day = labels[st.selectbox("Show day", list(labels))]
-            show_forecast(day)
-            rules = plan["assumptions"]
-            show_staff(day, rules.ratios_confirmed, rules.lunch_share, rules.peak_hour_share)
-            show_prep(day)
-            show_inventory(plan)
-            show_orders(plan)
+            show_kpis(plan)
+            week_tab, day_tab, stock_tab, orders_tab, waiting_tab = st.tabs(
+                ["Week", "Day Plan", "Inventory", "Orders", "Waiting Orders"])
+            with week_tab:
+                week_chart(plan)
+                show_overview(plan)
+            with day_tab:
+                labels = {f"{d['date']:%A %d %B}": d for d in plan["days"]}
+                day = labels[st.selectbox("Show day", list(labels))]
+                left, right = st.columns(2)
+                with left:
+                    show_forecast(day)
+                    rules = plan["assumptions"]
+                    show_staff(day, rules.ratios_confirmed, rules.lunch_share, rules.peak_hour_share)
+                with right:
+                    show_prep(day)
+            with stock_tab:
+                show_inventory(plan)
+            with orders_tab:
+                show_orders(plan)
+                show_approved(plan)
+            with waiting_tab:
+                show_pending()
         else:
-            st.info("Check the booked guests above, then choose Plan the week.")
-        show_approved(plan)
-        show_pending()
+            st.info("Check the booked guests in the sidebar, then choose Plan the week.")
+            show_approved(plan)
+            show_pending()
     except (OSError, ValueError, MissingDataError) as error:
         st.error(str(error))
-
 
 main()
