@@ -1,17 +1,19 @@
 # Pre-PR review
 
-Reviewed: 1cb61c3b5c33bca2761dd78484e72867d8da9036
+Reviewed: c0b934f9a0c424410fc515e2c3176721031a21c4
 Date: 2026-11-28
 Verdict: PASS
 Reviewer: fresh subagent
 
 ## Findings
-- LOW src/model.py:156 only `days_ahead` is range-checked; an explicit `days_ahead` skips the date check, and past dates count as 0 days ahead
-- LOW src/model.py:131 `forecast_week` with a past start uses observed weather that was not known then
-- LOW src/model.py:35 the cause given for the flat forecast is per `days_ahead`, but the model pools all rows: 16 of 4492 have over 150 booked guests, and the highest booked-guests split is 147.5. The per-`days_ahead` warning means "unusual at this point", not always "beyond what the model learned"
-- LOW src/model.py:143 the two warning texts do not say the history is synthetic; only the caption at the top of the app does
-- LOW src/model.py:171 the 300-guest limit is a demo assumption but the error text states it as fact
-- LOW src/prep.py:31 nothing checks that the pizza shares add up to 1 (a data test does for the committed menu)
-- LOW docs/phase2_interfaces.md:95 a comment about `predict` sits under `forecast_warnings`
-- LOW docs/phase2_interfaces.md:3 "Written before the code" no longer holds for the later additions
-- LOW src/weather.py:10 imports a private helper from another module
+- LOW commit 7b26d60 its message says prep reads ratios from rules.csv; only staffing does
+- LOW src/staffing.py:29 `describe()` has no caller or test
+- LOW data/README.md:55 the table checks described do not cover `rules.csv` (src/master.py checks it), and the one-unit check is for recipes only
+- LOW src/table_checks.py:83 when the key cell itself is blank, the message does not identify the row
+- LOW src/drinks.py:26 shares slightly over 1 (within tolerance) can give a few drinks too many on totals of about 1000 or more
+- LOW src/inventory.py:116 float noise can add 0.001 of a unit to an order
+- LOW src/inventory.py:113 with shelf life 0 the advice "order again later" cannot help
+- LOW src/inventory.py:130 `purchase_orders()` drops the warnings; a dashboard or email draft must use `purchase_plan()`
+- LOW src/inventory.py:81 a missing supplier or unit mismatch skips the spoil warning and gives no shortage amount
+- LOW src/master.py:43 spaces after commas in the header give a misleading "missing column" message
+- LOW src/inventory.py:56 `purchase_plan` is about 70 lines and should be split
