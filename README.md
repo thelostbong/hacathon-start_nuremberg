@@ -2,20 +2,27 @@
 
 Forecast the number of guests, then derive staffing, prep, stock needs and supplier orders.
 
-**Status: Phases 0 and 1 are done**, pending team review. The synthetic data is ready. The forecast,
-decision logic and dashboard are not built yet. See [docs/decisions.md](docs/decisions.md),
+**Status:** the synthetic data (Phase 1) and the guest forecast (Phase 2) are built and await team review.
+See the [evaluation](docs/evaluation.md). Phase 3 has started with the prep list (`python -m src.prep`,
+dummy forecast numbers). Staffing, ordering and the rest of the dashboard are not built yet. See [docs/decisions.md](docs/decisions.md),
 [docs/tasks.md](docs/tasks.md) and the [data description](data/README.md).
 The full plan, phases and team roles are in [restaurant_ai_project_plan.md](restaurant_ai_project_plan.md).
 
 ## Run it
 
-Needs Python 3.10 or newer, and Node.js for the checks.
+Needs Python 3.10 to 3.12, and Node.js for the checks.
 
 ```
 python -m venv .venv
 .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app/streamlit_app.py
+```
+
+## Retrain the forecast
+
+```
+python -m src.evaluate   # tests on the latest months, rewrites docs/evaluation.md and models/
 ```
 
 ## Check it

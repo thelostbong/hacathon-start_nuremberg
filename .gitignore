@@ -6,3 +6,4 @@ node_modules/
 !.env.example
 __pycache__/
 .venv/
+graphify-out/

@@ -53,14 +53,18 @@ class HistoryTest(unittest.TestCase):
         self.assertTrue(0.10 <= share <= 0.20, share)
 
     def test_booking_curve_grows_to_the_final_count(self):
-        curve = defaultdict(dict)
+        curve, guests_by_day = defaultdict(dict), defaultdict(dict)
         for row in read(GENERATED_DIR / "booking_curve.csv"):
             curve[row["date"]][int(row["days_ahead"])] = int(row["reservations_so_far"])
+            guests_by_day[row["date"]][int(row["days_ahead"])] = int(row["guests_so_far"])
         self.assertEqual(len(curve), len(self.days))
         for d in self.days:
             points = [curve[d["date"]][ahead] for ahead in (7, 3, 1, 0)]
             self.assertEqual(points, sorted(points), d["date"])
             self.assertEqual(points[-1], int(d["reservations_count"]), d["date"])
+            guests = [guests_by_day[d["date"]][ahead] for ahead in (7, 3, 1, 0)]
+            self.assertEqual(guests, sorted(guests), d["date"])
+            self.assertEqual(guests[-1], int(d["reserved_guests"]), d["date"])
 
     @unittest.skipUnless(importlib.util.find_spec("holidays"), "needs the holidays package")
     def test_generator_reproduces_the_committed_files(self):
