@@ -6,11 +6,18 @@ hold pizzas and drinks together: ingredient_needs() reads every item that has a 
 Stock is used up day by day. A missing quantity is ordered only if it falls after the delivery
 (today + lead time) and within the ingredient's shelf life. A gap before delivery is a warning,
 because no order can arrive in time. Orders below the supplier minimum are raised to it.
+
+Temporary rule for existing stock: its arrival date is unknown, so its shelf life counts from
+today and it can only be used on day indexes < shelf_life_days (0 means never). It may already
+be older than that, so usable stock may be overestimated.
 """
 import math
 
 from src.data_loader import load_master
 from src.prep import ingredient_needs
+
+STOCK_AGE_NOTE = ("Stock arrival dates are unknown. All current stock was counted as received today, so any "
+                  "of it may be older than counted and expire sooner.")
 
 
 def load_inventory() -> dict[str, dict]:
@@ -23,6 +30,16 @@ def load_suppliers() -> dict[str, dict]:
     table = load_master("suppliers")
     return {r.ingredient: {"supplier": r.supplier, "lead_time_days": int(r.lead_time_days),
                            "min_order": float(r.min_order), "email": r.email} for r in table.itertuples()}
+
+
+def stock_gaps(stock: float, shelf_life_days: int, amounts: list[float]) -> tuple[list[float], float]:
+    """Use existing stock day by day. Return (missing quantity per day, stock never used)."""
+    gaps = []
+    for index, need in enumerate(amounts):
+        used = min(stock, need) if index < shelf_life_days else 0.0
+        stock -= used
+        gaps.append(need - used)
+    return gaps, stock
 
 
 def purchase_plan(prep_by_day: list[dict[str, int]], inventory: dict | None = None,
@@ -43,6 +60,12 @@ def purchase_plan(prep_by_day: list[dict[str, int]], inventory: dict | None = No
         if name not in inventory:
             warnings.append(f"{name}: not in inventory.csv, cannot plan")
             continue
+        stock = inventory[name]["stock"]
+        shelf = inventory[name]["shelf_life_days"]
+        expires_in_horizon = stock > 0 and shelf < len(daily)
+        if expires_in_horizon:
+            warnings.append(f"{name}: age is unknown for current stock; it was counted as received today "
+                            f"(shelf life {shelf} days) but may be older, so usable stock may be overestimated")
         if name not in suppliers:
             warnings.append(f"{name}: not in suppliers.csv, cannot order")
             continue
@@ -51,18 +74,15 @@ def purchase_plan(prep_by_day: list[dict[str, int]], inventory: dict | None = No
         if recipe_units != {unit}:
             warnings.append(f"{name}: recipe unit {sorted(recipe_units)} differs from stock unit {unit}")
             continue
-        stock = inventory[name]["stock"]
-        shelf = inventory[name]["shelf_life_days"]
         lead = suppliers[name]["lead_time_days"]
-        too_late = orderable = later = window_need = 0.0
+        amounts = [day[name][0] if name in day else 0.0 for day in daily]
+        gaps, unused = stock_gaps(stock, shelf, amounts)
+        if expires_in_horizon and unused > 1e-9:
+            warnings.append(f"{name}: {unused:g} {unit} of current stock is left when its shelf life ends "
+                            f"and may spoil")
+        too_late = orderable = later = 0.0
         first_later = None
-        for index, day in enumerate(daily):
-            need = day[name][0] if name in day else 0.0
-            if lead <= index < lead + shelf:
-                window_need += need
-            used = min(stock, need)
-            stock -= used
-            gap = need - used
+        for index, gap in enumerate(gaps):
             if gap <= 1e-9:
                 continue
             if index < lead:
@@ -81,12 +101,15 @@ def purchase_plan(prep_by_day: list[dict[str, int]], inventory: dict | None = No
         if orderable > 1e-9:
             wanted = math.ceil(orderable * 1000) / 1000
             minimum = suppliers[name]["min_order"]
-            if wanted < minimum and lead + shelf <= len(daily) and minimum > window_need + 1e-9:
-                warnings.append(f"{name}: minimum order {minimum:g} {unit} exceeds the {window_need:g} {unit} "
-                                f"usable within its {shelf}-day shelf life; the surplus may spoil")
+            if wanted < minimum and lead + shelf <= len(daily):
+                warnings.append(f"{name}: minimum order {minimum:g} {unit}, but only {orderable:g} {unit} of it "
+                                f"can be used within its {shelf}-day shelf life; "
+                                f"{minimum - orderable:g} {unit} surplus may spoil")
             orders.setdefault(suppliers[name]["supplier"], []).append({
                 "ingredient": name, "quantity": max(wanted, minimum), "unit": unit,
                 "shortfall": wanted, "stock": inventory[name]["stock"], "minimum_applied": wanted < minimum})
+    if any(inventory.get(name, {}).get("stock", 0) > 0 for day in daily for name in day):
+        warnings.insert(0, STOCK_AGE_NOTE)
     return {"orders": orders, "warnings": warnings}
 
 
@@ -97,15 +120,19 @@ def purchase_orders(prep_by_day: list[dict[str, int]], **tables) -> dict[str, li
 
 def stock_status(prep_by_day: list[dict[str, int]], inventory: dict | None = None,
                  needs=ingredient_needs) -> dict[str, str]:
-    """green: stock covers all days, yellow: covers day 0 only, red: cannot cover day 0."""
+    """green: usable stock covers all days, yellow: covers day 0, red: cannot cover day 0.
+
+    Stock expires as in stock_gaps().
+    """
     inventory = load_inventory() if inventory is None else inventory
     daily = [needs(p) for p in prep_by_day]
     status = {}
     for name, info in inventory.items():
         amounts = [day[name][0] if name in day else 0.0 for day in daily]
-        if info["stock"] < (amounts[0] if amounts else 0):
+        gaps, _ = stock_gaps(info["stock"], info["shelf_life_days"], amounts)
+        if gaps and gaps[0] > 1e-9:
             status[name] = "red"
-        elif info["stock"] < sum(amounts):
+        elif any(gap > 1e-9 for gap in gaps):
             status[name] = "yellow"
         else:
             status[name] = "green"

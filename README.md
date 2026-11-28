@@ -3,8 +3,9 @@
 Forecast the number of guests, then derive staffing, prep, stock needs and supplier orders.
 
 **Status:** the synthetic data (Phase 1) and the guest forecast (Phase 2) are built and await team review.
-See the [evaluation](docs/evaluation.md). Phase 3 has started with the prep list (`python -m src.prep`,
-dummy forecast numbers). Staffing, ordering and the rest of the dashboard are not built yet. See [docs/decisions.md](docs/decisions.md),
+See the [evaluation](docs/evaluation.md). Phase 3 logic for prep, drinks, staffing, stock status and
+purchase orders exists but is not shown in the dashboard yet. Staffing refuses to run until the team
+fills in [confirmed rules](data/README.md#staffing-rules). The supplier email draft is not built. See [docs/decisions.md](docs/decisions.md),
 [docs/tasks.md](docs/tasks.md) and the [data description](data/README.md).
 The full plan, phases and team roles are in [restaurant_ai_project_plan.md](restaurant_ai_project_plan.md).
 
@@ -39,7 +40,7 @@ node tools/basic-ci.mjs
 | --- | --- | --- |
 | `src/data_generator.py`, `src/features.py` | Synthetic data and features | Member 1 |
 | `src/model.py` | Guest forecast | Member 2 |
-| `src/staffing.py`, `src/prep.py`, `src/inventory.py` | Decision logic | Member 3 |
+| `src/staffing.py`, `src/master.py`, `src/prep.py`, `src/drinks.py`, `src/inventory.py` | Decision logic | Member 3 |
 | `src/email_draft.py`, `app/` | Email draft and dashboard | Member 4 |
 | `data/raw`, `data/generated`, `data/master` | Weather and holidays, synthetic history, business tables | Members 1 and 3 |
 | `notebooks/`, `models/`, `tests/` | Exploration, saved models, tests | All |

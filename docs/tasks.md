@@ -21,7 +21,7 @@ Tick a box in the pull request that finishes the task.
 - [ ] Each member reviews another member's part
 
 ## Phase 3: Decision logic
-- [ ] Member 3: staffing, prep, inventory and ordering
+- [x] Member 3: staffing, prep, inventory and ordering logic (staffing still needs confirmed rules)
 - [ ] Member 2: connect the model and sanity-check numbers
 - [ ] Member 4: email draft and integration
 - [ ] Member 1: test busy Saturday, rainy Monday, holiday, empty stock

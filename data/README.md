@@ -27,6 +27,25 @@ The seed is fixed in `src/config.py`, so the same inputs and package versions gi
 
 Public holidays come from the `holidays` Python package while the data is generated.
 
+## Staffing rules
+
+`master/rules.csv` holds only its header. `src/staffing.py` refuses to run until the team adds these
+rows. Each needs a number above 0 and the name of whoever confirmed it. Only the team fills this in.
+
+| `rule` | Meaning |
+| --- | --- |
+| `guests_per_server` | Guests one server looks after in one shift |
+| `pizzas_per_cook_hour` | Pizzas one cook makes in an hour |
+| `drinks_per_bar_staff` | Drinks one bar person serves in the period passed as `drinks` |
+
+`plan_staff` works on the numbers it is given. For a shift plan, pass one shift's guests and drinks
+and the pizzas of its busiest hour. Nothing splits the daily forecast into shifts yet.
+
+## Stock age
+
+`master/inventory.csv` does not say when stock arrived. The ordering code counts its shelf life from
+today, so older stock may expire sooner than planned.
+
 ## Units and conventions
 
 - `local_event` is empty on days without an event. Flags are 0 or 1.
